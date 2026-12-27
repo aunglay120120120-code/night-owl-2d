@@ -963,98 +963,32 @@ async function handleToday(url, env) {
   });
 }
 
+let marketCache = null;
+let marketPending = null;
 async function fetchLiveMarket() {
-  const endpoint =
-    "https://api.exchange.coinbase.com/products/BTC-USD/ticker";
-
-  try {
-    const cache = caches.default;
-
-    const cacheKey =
-      new Request(
-        "https://nightowl.local/cache/btc-usd-ticker"
-      );
-
-    let response =
-      await cache.match(cacheKey);
-
-    if (!response) {
-      const upstream =
-        await fetch(endpoint, {
-          headers: {
-            "Accept": "application/json",
-            "User-Agent":
-              "Night Owl-2D/3.3"
-          }
-        });
-
-      if (!upstream.ok) {
-        throw new Error(
-          `Market API HTTP ${upstream.status}`
-        );
-      }
-
-      const data =
-        await upstream.json();
-
-      response =
-        new Response(
-          JSON.stringify(data),
-          {
-            headers: {
-              "Content-Type":
-                "application/json",
-              "Cache-Control":
-                "public, max-age=10"
-            }
-          }
-        );
-
-      await cache.put(
-        cacheKey,
-        response.clone()
-      );
+  if (marketCache && Date.now() - marketCache.at < 10000) return marketCache.data;
+  if (marketPending) return marketPending;
+  marketPending = (async () => {
+    try {
+      const response = await fetch("https://api.kraken.com/0/public/Ticker?pair=ETHUSD", {
+        signal: AbortSignal.timeout(5000), headers: {Accept: "application/json"}
+      });
+      if (!response.ok) throw new Error(`Kraken HTTP ${response.status}`);
+      const payload = await response.json();
+      if (!Array.isArray(payload.error) || payload.error.length) throw new Error("Kraken API error");
+      const ticker = payload.result?.XETHZUSD ?? payload.result?.ETHUSD;
+      const price = Number(ticker?.c?.[0]);
+      const volume = Number(ticker?.v?.[1]);
+      if (!Number.isFinite(price) || price <= 0 || !Number.isFinite(volume) || volume <= 0) throw new Error("Invalid ticker");
+      const data = {ok:true, price:price.toFixed(2), volume:volume.toFixed(2), set:price.toFixed(2), value:volume.toFixed(2), source:"Kraken ETH/USD", fetched_at:new Date().toISOString()};
+      marketCache = {at:Date.now(), data};
+      return data;
+    } catch (error) {
+      console.error("Market API error", error);
+      return {ok:false, set:"--", value:"--", price:"--", volume:"--", source:"Kraken ETH/USD"};
     }
-
-    const data =
-      await response.json();
-
-    const price =
-      Number(data.price);
-
-    const volume =
-      Number(data.volume);
-
-    return {
-      ok:
-        Number.isFinite(price) &&
-        Number.isFinite(volume),
-      set:
-        Number.isFinite(volume)
-          ? volume.toFixed(2)
-          : "--",
-      value:
-        Number.isFinite(price)
-          ? price.toFixed(2)
-          : "--",
-      source: "Coinbase BTC-USD",
-      fetched_at:
-        new Date().toISOString()
-    };
-
-  } catch (error) {
-    console.error(
-      "Market API error",
-      error
-    );
-
-    return {
-      ok: false,
-      set: "--",
-      value: "--",
-      source: "Coinbase BTC-USD"
-    };
-  }
+  })();
+  try { return await marketPending; } finally { marketPending = null; }
 }
 
 async function lockReleasedMarketValues(
