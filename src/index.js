@@ -1060,6 +1060,21 @@ async function lockReleasedMarketValues(
   }
 }
 
+// Capture only the current release window; never invent historical market values.
+async function captureMarketRound(env, market) {
+  if (!market?.ok) return;
+  const now = myanmarPseudoEpoch();
+  const date = getOperationalDate();
+  for (const round of ROUNDS) {
+    const elapsed = now - roundReleasePseudoEpoch(date, round);
+    if (elapsed < 0 || elapsed >= 60000) continue;
+    const a = String(market.price).replace(/\D/g, '');
+    const b = String(market.volume).split('.')[0].replace(/\D/g, '');
+    if (!a || !b) continue;
+    await env.DB.prepare(`INSERT INTO app_results (result_date,round_time,result_2d,set_value,value_value,publish_mode,auto_publish,published_at) VALUES (?,?,?,?,?,'now',1,?) ON CONFLICT(result_date,round_time) DO NOTHING`).bind(date,round,a.slice(-1)+b.slice(-1),market.price,market.volume,new Date().toISOString()).run();
+  }
+}
+
 async function handleState(env) {
   const date =
     getOperationalDate();
@@ -1069,6 +1084,8 @@ async function handleState(env) {
 
   const market =
     await fetchLiveMarket();
+
+  await captureMarketRound(env, market);
 
   // Keep released market values locked for the normal operational date.
   // Do not backfill published results with unrelated market data.
@@ -1772,6 +1789,7 @@ async function handleLogs(
 }
 
 async function cronAutoPublish(env) {
+  await captureMarketRound(env, await fetchLiveMarket());
   const date =
     getOperationalDate();
 
