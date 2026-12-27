@@ -969,9 +969,11 @@ async function fetchLiveMarket() {
   if (marketCache && Date.now() - marketCache.at < 10000) return marketCache.data;
   if (marketPending) return marketPending;
   marketPending = (async () => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
     try {
       const response = await fetch("https://api.exchange.coinbase.com/products/ETH-USD/ticker", {
-        signal: AbortSignal.timeout(5000), headers: {Accept: "application/json", "User-Agent": "NightOwlMarket/8.0"}
+        signal: controller.signal, headers: {Accept: "application/json", "User-Agent": "NightOwlMarket/9.0"}
       });
       if (!response.ok) throw new Error(`Coinbase HTTP ${response.status}`);
       const payload = await response.json();
@@ -983,8 +985,8 @@ async function fetchLiveMarket() {
       return data;
     } catch (error) {
       console.error("Market API error", error);
-      return {ok:false, set:"--", value:"--", price:"--", volume:"--", source:"Coinbase ETH/USD"};
-    }
+      return {ok:false, set:"--", value:"--", price:"--", volume:"--", source:"Coinbase ETH/USD", error:String(error.message || error)};
+    } finally { clearTimeout(timer); }
   })();
   try { return await marketPending; } finally { marketPending = null; }
 }
