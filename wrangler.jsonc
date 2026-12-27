@@ -13,8 +13,8 @@
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "night-owl-db",
-      "database_id": "REPLACE_WITH_NEW_D1_DATABASE_ID"
+      "database_name": "night-owl-2d-db",
+      "database_id": "81f35407-dd1a-4e03-8f42-69b857cc4e7d"
     }
   ],
   "triggers": {
