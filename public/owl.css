@@ -6,3 +6,6 @@
 main{height:max(181.4815cqw,100dvh);height:max(calc(min(560px,100vw) * 1568 / 864),100dvh);aspect-ratio:auto;background-size:100% 100%;}#twoD{top:21.75%;height:10.78%}#status{top:15.18%}#updatedText{top:37.52%;height:2.06%}nav a{top:89.22%;height:8.82%}body{background:#03090f;}
 
 #liveMarket{position:absolute;top:34%;left:8%;width:84%;height:2.7%;display:flex;justify-content:space-between;align-items:center;gap:1cqw;color:white;font-size:2.65cqw;font-weight:bold;white-space:nowrap;text-shadow:0 1px 3px black}#liveMarket b{color:#ffdf53}
+
+/* V10: fit live digits within circular artwork and full market values within rooms. */
+#twoD{left:34%;width:32%;top:21.8%;height:10.5%;font-size:16cqw;font-style:normal;text-align:center}.market{font-size:2.25cqw;gap:.3cqw;left:4%;width:92%}.market span{gap:.15em;min-width:0}.market b{font-variant-numeric:tabular-nums}#liveMarket{justify-content:center;gap:8cqw}
