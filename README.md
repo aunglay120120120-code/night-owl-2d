@@ -1,4 +1,4 @@
-# Night Owl 2D V1
+# Night Owl 2D V2
 Independent project based on the supplied Tartay reference. Eight evening rounds (17:00–00:00 Asia/Yangon). Public screen shows published results only, not simulated market numbers.
 
 ## Cloudflare setup
@@ -11,3 +11,5 @@ Independent project based on the supplied Tartay reference. Eight evening rounds
 7. Open /admin.html to manage results.
 
 Android APK and domain not configured. UI is responsive HTML/CSS, not a pixel-identical screenshot. Existing admin/history logic adapted from reference; live external deployment not tested.
+
+V2: replace public files and wrangler.jsonc in existing repository. Existing D1 binding retained.
