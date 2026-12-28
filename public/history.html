@@ -28,6 +28,15 @@ body.history-new{background:radial-gradient(circle at 50% 18%,#082354 0,#031633 
 }
 body.history-new{background:#080c12}.datebar,.rbox{background:linear-gradient(#350707,#090909);border-color:#ff332b;box-shadow:0 0 8px #f22}.hicon,.hicon.cal{background:#170505;border-color:#ff332b;box-shadow:none}
 .round{border:2px solid #ff332b;border-radius:18px;background:radial-gradient(ellipse at center,#390b0b,#090909 75%);box-shadow:0 0 8px #f22;padding:8px}.rtime{min-height:0;background:#ffda48;color:#160c05;border-radius:20px;margin:auto;width:fit-content;padding:4px 16px;display:block}.rbox{border:0;box-shadow:none;background:none;margin:4px auto 0;aspect-ratio:2.8/1;color:white}
+
+/* V21: history-only four-column layout and owl artwork */
+body.history-new{background:#080607 url('/history-owl.webp') center center / cover no-repeat fixed;}
+.hwrap{position:relative;background:rgba(8,6,7,.38);min-height:100vh;box-sizing:border-box;}
+.hgrid{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 8px;}
+.round{min-width:0;padding:6px 3px;background:rgba(20,5,5,.83);border-radius:12px;}
+.rtime{width:100%;box-sizing:border-box;padding:5px 1px;font-size:clamp(9px,2.65vw,19px);white-space:nowrap;line-height:1.2;}
+.rbox{font-size:clamp(23px,7vw,48px);aspect-ratio:1.65/1;}
+@media(max-width:700px){.hwrap{padding:20px 10px 36px}.hgrid{gap:10px 6px}.round{padding:5px 2px}.htitle{font-size:clamp(23px,7vw,34px)}}
 </style>
 </head>
 <body class="history-new">
@@ -41,7 +50,7 @@ body.history-new{background:#080c12}.datebar,.rbox{background:linear-gradient(#3
   <div id="historySections"></div>
   <div class="hnote">🛡️ &nbsp; Published results only.</div>
 </main>
-<script src="/history.js?v=20"></script>
+<script src="/history.js?v=21"></script>
 <script>
 /* v6.31 History copy protection */
 document.addEventListener('copy', e => e.preventDefault());
