@@ -5,6 +5,30 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Night Owl 2D Admin</title>
 <link rel="stylesheet" href="/app.css?v=8.6">
+<style>
+/* V16 admin-only Night Owl theme */
+body.admin8-page{color-scheme:dark;background:#09070b url('/night.jpg') center top/cover fixed no-repeat;color:#fff4e5}
+.admin8-page .admin8{box-sizing:border-box;width:min(96%,760px);padding:24px 16px 48px}
+.admin8-page .admin8 h1{text-align:center;font-size:clamp(25px,6vw,42px);font-weight:800;color:#ffdb63;text-shadow:0 2px 12px #a82b24;margin-bottom:20px}
+.admin8-page .admin8 h2,.admin8-page .admin8 label,.admin8-page .admin-round b{color:#ffdc73}
+.admin8-page .password-login-screen{min-height:65vh}
+.admin8-page .password-login-card,.admin8-page .today-result-panel,.admin8-page .admin-round,.admin8-page .admin-tool-card,.admin8-page .gift-admin-panel,.admin8-page .gift-week-inputs>div,.admin8-page .admin-log-panel{background:linear-gradient(150deg,rgba(44,9,16,.97),rgba(12,8,12,.98));border:1px solid #e84b50;box-shadow:0 0 12px #a718284d,inset 0 0 8px #a7182826}
+.admin8-page .admin-logo{display:block;width:76px;height:76px;object-fit:contain;margin:0 auto 14px;border-radius:50%;border:1px solid #f45c5c;box-shadow:0 0 15px #d92338}
+.admin8-page .password-login-card h2{font-size:clamp(23px,6vw,34px)}
+.admin8-page .admin8 input:not([type=checkbox]),.admin8-page .admin8 select,.admin8-page .admin8 textarea,.admin8-page .admin8 #loginBox input,.admin8-page .admin8 .admin-date-label input{background:#120b10;color:#fff4e5;border:1px solid #9d4549;box-sizing:border-box;max-width:100%}
+.admin8-page .admin8 input::placeholder,.admin8-page .admin8 textarea::placeholder{color:#c3a7a4;opacity:1}
+.admin8-page .admin8 input:focus,.admin8-page .admin8 select:focus,.admin8-page .admin8 textarea:focus{outline:2px solid #ffcf54;outline-offset:2px}
+.admin8-page .admin8 button,.admin8-page .app-return-link,.admin8-page .file-button{background:linear-gradient(180deg,#a92b35,#460b17)!important;border:1px solid #f06a65;color:#ffe49a!important;box-shadow:0 0 8px #d62b3c40}
+.admin8-page .admin8 .schedule-btn,.admin8-page .admin8 .gift-admin-tab.active{background:linear-gradient(180deg,#ffe08a,#bc811d)!important;color:#241007!important;border-color:#ffe08a}
+.admin8-page .admin8 .undo-btn{background:#260c12!important;border-color:#f06a65}
+.admin8-page .admin8 button:focus-visible,.admin8-page .app-return-link:focus-visible{outline:2px solid #ffdc73;outline-offset:3px}
+.admin8-page .admin8 button:disabled{opacity:.55;cursor:not-allowed}
+.admin8-page .admin8 #today2D,.admin8-page .admin-countdown{color:#ffdb63}
+.admin8-page .admin8 input[type=checkbox]{accent-color:#e7ad36}
+.admin8-page .admin-log-row{border-bottom-color:#773039}
+.admin8-page .admin8 [hidden]{display:none!important}
+@media(max-width:520px){.admin8-page .admin8{padding:20px 12px 40px}.admin8-page .password-login-card{padding:24px 18px}.admin8-page .admin-round{padding:10px;gap:6px}.admin8-page .admin8 button{font-size:16px;padding:12px 10px}}
+</style>
 </head>
 <body class="admin8-page">
 <main class="admin8">
@@ -12,6 +36,7 @@
 
   <section id="loginBox" class="password-login-screen">
       <div class="password-login-card">
+        <img class="admin-logo" src="/owl.png" alt="Night Owl">
         <h2>ညဇီးကွက် 2D Login</h2>
         <label>Password
           <input id="password" type="password" autocomplete="current-password" placeholder="Password">
