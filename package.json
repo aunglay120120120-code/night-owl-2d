@@ -1,1 +1,7 @@
-{"name":"night-owl-offline-demo","version":"2.0.0","private":true,"scripts":{"start":"node server.cjs","test":"node test.cjs"}}
+{
+  "name": "night-owl-2d",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {"dev":"wrangler dev","deploy":"wrangler deploy"},
+  "devDependencies": {"wrangler":"^4.0.0"}
+}
