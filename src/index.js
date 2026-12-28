@@ -972,21 +972,34 @@ async function fetchLiveMarket() {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 8000);
     try {
-      const response = await fetch("https://api.exchange.coinbase.com/products/ETH-USD/ticker", {
-        signal: controller.signal, headers: {Accept: "application/json", "User-Agent": "NightOwlMarket/9.0"}
+      // Use Tartay 2D's public Market API as the single live-market source.
+      const response = await fetch("https://tartay2d.com/api/market", {
+        signal: controller.signal,
+        headers: {Accept: "application/json", "User-Agent": "NightOwl2D/1.0"}
       });
-      if (!response.ok) throw new Error(`Coinbase HTTP ${response.status}`);
+      if (!response.ok) throw new Error(`Tartay Market API HTTP ${response.status}`);
       const payload = await response.json();
-      const price = Number(payload.price);
-      const volume = Number(payload.volume);
-      if (!Number.isFinite(price) || price <= 0 || !Number.isFinite(volume) || volume <= 0) throw new Error("Invalid ticker");
-      const data = {ok:true, price:price.toFixed(2), volume:volume.toFixed(2), set:price.toFixed(2), value:volume.toFixed(2), source:"Coinbase ETH/USD", fetched_at:new Date().toISOString()};
-      marketCache = {at:Date.now(), data};
+      const market = payload?.market;
+      const set = Number(market?.set);
+      const value = Number(market?.value);
+      if (!payload?.success || !market?.ok || !Number.isFinite(set) || !Number.isFinite(value)) {
+        throw new Error("Invalid Tartay Market API response");
+      }
+      const data = {
+        ok: true,
+        set: set.toFixed(2),
+        value: value.toFixed(2),
+        source: "Tartay 2D Live Market API",
+        fetched_at: market.fetched_at || new Date().toISOString()
+      };
+      marketCache = {at: Date.now(), data};
       return data;
     } catch (error) {
-      console.error("Market API error", error);
-      return {ok:false, set:"--", value:"--", price:"--", volume:"--", source:"Coinbase ETH/USD", error:String(error.message || error)};
-    } finally { clearTimeout(timer); }
+      console.error("Tartay Live Market API error", error);
+      return {ok:false, set:"--", value:"--", source:"Tartay 2D Live Market API", error:String(error.message || error)};
+    } finally {
+      clearTimeout(timer);
+    }
   })();
   try { return await marketPending; } finally { marketPending = null; }
 }
@@ -1060,21 +1073,6 @@ async function lockReleasedMarketValues(
   }
 }
 
-// Capture only the current release window; never invent historical market values.
-async function captureMarketRound(env, market) {
-  if (!market?.ok) return;
-  const now = myanmarPseudoEpoch();
-  const date = getOperationalDate();
-  for (const round of ROUNDS) {
-    const elapsed = now - roundReleasePseudoEpoch(date, round);
-    if (elapsed < 0 || elapsed >= 60000) continue;
-    const a = String(market.price).replace(/\D/g, '');
-    const b = String(market.volume).split('.')[0].replace(/\D/g, '');
-    if (!a || !b) continue;
-    await env.DB.prepare(`INSERT INTO app_results (result_date,round_time,result_2d,set_value,value_value,publish_mode,auto_publish,published_at) VALUES (?,?,?,?,?,'now',1,?) ON CONFLICT(result_date,round_time) DO NOTHING`).bind(date,round,a.slice(-1)+b.slice(-1),market.price,market.volume,new Date().toISOString()).run();
-  }
-}
-
 async function handleState(env) {
   const date =
     getOperationalDate();
@@ -1085,10 +1083,9 @@ async function handleState(env) {
   const market =
     await fetchLiveMarket();
 
-  await captureMarketRound(env, market);
+  await lockReleasedMarketValues(env, date, market);
 
-  // Keep released market values locked for the normal operational date.
-  // Do not backfill published results with unrelated market data.
+  // Keep already-scheduled released market values stable in D1.
 
   // At midnight the admin may publish the current calendar day's 12:00 AM
   // result while the operational date is still the previous date.  Include
@@ -1438,7 +1435,12 @@ async function handleAdminState(
     date,
     rounds: ROUNDS,
     serverNow: Date.now(),
-    results
+    // Admin-only status flag: the UI shows ✓ only after this round
+    // has actually become public (manual publish or released auto-publish).
+    results: results.map(item => ({
+      ...item,
+      is_public: isResultPublic(item)
+    }))
   });
 }
 
@@ -1789,9 +1791,9 @@ async function handleLogs(
 }
 
 async function cronAutoPublish(env) {
-  await captureMarketRound(env, await fetchLiveMarket());
-  const date =
-    getOperationalDate();
+  const date = getOperationalDate();
+  const market = await fetchLiveMarket();
+  await lockReleasedMarketValues(env, date, market);
 
   const dates =
     getPublicStateDates();
