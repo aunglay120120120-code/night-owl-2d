@@ -26,7 +26,18 @@ body.history-new{background:radial-gradient(circle at 50% 18%,#082354 0,#031633 
   user-select:none !important;
   -webkit-touch-callout:none !important;
 }
-body.history-new{background:#080c12}.datebar,.rbox{background:linear-gradient(#350707,#090909);border-color:#ff332b;box-shadow:0 0 8px #f22}.hicon,.hicon.cal{background:#170505;border-color:#ff332b;box-shadow:none}</style>
+body.history-new{background:#080c12}.datebar,.rbox{background:linear-gradient(#350707,#090909);border-color:#ff332b;box-shadow:0 0 8px #f22}.hicon,.hicon.cal{background:#170505;border-color:#ff332b;box-shadow:none}
+/* History visual update */
+body.history-new{background:linear-gradient(rgba(5,5,10,.65),rgba(5,5,10,.88)),url('/night.jpg') center/cover fixed;color:#fff}
+.hwrap{max-width:560px;padding:20px 12px 36px}
+.htitle{font-size:clamp(24px,7vw,36px);color:#ffdc85;text-shadow:0 2px 4px #000}
+.hgrid{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 8px}
+.round{min-width:0;border:2px solid #aaa;border-radius:12px;padding:8px 2px;background:linear-gradient(#210509bb,#09070bdd),url('/owl.png') center/cover;box-shadow:0 0 7px #e52b32,inset 0 0 5px #e52b32}
+.rtime{font-size:clamp(11px,3.2vw,18px);min-height:36px;color:#ffda79}
+.rbox{width:90%;margin:4px auto 0;border:0;background:transparent;box-shadow:none;font-size:clamp(24px,7vw,40px);aspect-ratio:auto;min-height:42px;text-shadow:0 2px 5px #000}
+.datebar{font-size:clamp(20px,6vw,32px);margin:24px 0 18px;padding:12px 18px;border:1px solid #aaa;background:linear-gradient(#46090c,#140507)}
+.hnote{background:#16090cdd;border:1px solid #8e3434}
+</style>
 </head>
 <body class="history-new">
 <main class="hwrap">
