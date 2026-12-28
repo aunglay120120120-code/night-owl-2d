@@ -12,3 +12,6 @@ main{height:max(181.4815cqw,100dvh);height:max(calc(min(560px,100vw) * 1568 / 86
 
 /* V13 layout */
 main{background-image:url(/art-v13.webp)}#twoD{left:32%;width:36%;font-size:18cqw;top:21.8%;height:10.5%}#status{left:36.5%;width:3.5%;top:15.25%}.room{height:10.35%}.result{top:20%;height:39%;left:20%;width:60%;font-style:normal;line-height:1}.market{top:72%;height:22%}
+
+/* V14 spacing */
+main{background-image:url(/art-v14.webp)}#status{left:38.2%;top:14.65%;width:3.05%}.result{top:25%;height:38%}
