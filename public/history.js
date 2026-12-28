@@ -13,7 +13,8 @@ function section(date,rows){
 async function loadAll(){
  const today=myToday(); pick.value=today;
  try{
-   const d={results:[]};
+   const r=await fetch(`/api/results/history?date=${encodeURIComponent(today)}&days=365&limit=3000&t=${Date.now()}`,{cache:"no-store"});
+   const d=await r.json(); if(!r.ok) throw new Error(d.error||"History load failed");
    const grouped=new Map();
    for(const row of (Array.isArray(d.results)?d.results:[])){
      if(!grouped.has(row.result_date)) grouped.set(row.result_date,[]);
