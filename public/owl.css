@@ -18,3 +18,7 @@ main{background-image:url(/art-v14.webp)}#status{left:38.2%;top:14.65%;width:3.0
 
 /* V15 restored ring and smaller footer emblem */
 main{background-image:url(/art-v15.webp)}#status{left:36.5%;top:15.25%;width:3.5%}
+
+/* V18: original NZ blink timing; only live figures, no layout changes. */
+@keyframes nzLiveBlink {0%,23.428571%,100%{opacity:1;transform:scale(1)}10.542857%,12.885714%{opacity:0;transform:scale(.96)}}
+.nz-live-blink{animation:nzLiveBlink 3500ms ease-in-out 3!important;transition:none!important}
