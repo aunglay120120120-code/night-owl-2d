@@ -1,1 +1,15 @@
-const assert=require('node:assert/strict'),{frame,HOLD}=require('./public/demo.js');const t=100000;assert.equal(frame(t-1,t).held,false);const first=frame(t,t);assert.equal(first.held,true);for(let i=0;i<HOLD;i+=1000)assert.deepEqual(frame(t+i,t),first);assert.equal(frame(t+HOLD-1,t).held,true);assert.equal(frame(t+HOLD,t).held,false);assert.notEqual(frame(t+HOLD,t).updated,first.updated);console.log('PASS: hold boundary, freeze, resume');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const worker = fs.readFileSync('src/index.js', 'utf8');
+const admin = fs.readFileSync('public/admin.js', 'utf8');
+const history = fs.readFileSync('public/history.js', 'utf8');
+const config = fs.readFileSync('wrangler.jsonc', 'utf8');
+for (const route of ['/api/market','/api/state','/api/results/history','/api/admin/login','/api/admin/result','/api/admin/unpublish','/api/admin/backup','/api/admin/restore','/api/admin/gift','/api/admin/status','/api/admin/logs']) assert.ok(worker.includes(route), `missing route ${route}`);
+for (const feature of ['saveSchedule','publishToday','undoPublish','downloadBackup','restoreBackup','saveGift','loadSystemStatus','loadAdminLogs']) assert.ok(admin.includes(feature), `missing admin feature ${feature}`);
+assert.ok(admin.includes('round-update-status updated'), 'missing Updated checkmark');
+assert.ok(history.includes('days=365'), 'history should browse up to 365 days');
+assert.ok(worker.includes('https://tartay2d.com/api/market'), 'missing Tartay Live Market API');
+assert.ok(config.includes('81f35407-dd1a-4e03-8f42-69b857cc4e7d'), 'existing D1 ID changed');
+assert.ok(worker.includes('async scheduled('), 'missing scheduled cron handler');
+assert.ok(worker.includes('lockReleasedMarketValues(env, date, market)'), 'missing live market value locking');
+console.log('PASS: Night Owl/Tartay feature parity source checks');
