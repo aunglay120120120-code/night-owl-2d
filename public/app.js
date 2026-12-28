@@ -3,7 +3,7 @@ const rooms=[...document.querySelectorAll("#rounds .room")];
 const hero=document.getElementById("twoD");
 const updated=document.getElementById("updatedText");
 const status=document.getElementById("status");
-let loading=false,state=null,serverBase=Date.now(),perfBase=performance.now();
+let loading=false,state=null,serverBase=Date.now(),perfBase=performance.now(),holdDeadline=0;
 
 function serverNow(){return serverBase+(performance.now()-perfBase)}
 function setStatus(ok){
@@ -15,12 +15,28 @@ function setStatus(ok){
 function validResult(row){
   return !!row && /^\d{2}$/.test(String(row.result_2d??"").trim());
 }
+function calculateLive2D(setValue,valueValue){
+  const setDigits=String(setValue??"").replace(/,/g,"").replace(/\D/g,"");
+  const valueDigits=String(valueValue??"").replace(/,/g,"").split(".")[0].replace(/\D/g,"");
+  if(!setDigits||!valueDigits)return "--";
+  return setDigits.slice(-1)+valueDigits.slice(-1);
+}
 function paint(){
   if(!state)return;
   const results=Array.isArray(state.results)?state.results:[];
   const byTime=new Map(results.filter(validResult).map(x=>[x.round_time,x]));
+  const market=state.market?.ok?state.market:null;
+  const liveSet=market?.set||"--";
+  const liveValue=market?.value||"--";
+  const hold=state.resultHold?.active?state.resultHold:null;
+  const holdRemaining=hold&&holdDeadline
+    ?Math.max(0,Math.ceil((holdDeadline-serverNow())/1000)):0;
+  const holdActive=!!hold&&holdRemaining>0;
+  const displaySet=holdActive?(hold.set_value||"--"):liveSet;
+  const displayValue=holdActive?(hold.value_value||"--"):liveValue;
 
-  // Pending rounds always stay blank. Live SET/VALUE is never converted into a 2D result.
+  // Every unpublished round keeps showing the current upstream SET/VALUE.
+  // Once an official result is public, its stored result and market snapshot win.
   rooms.forEach((room,i)=>{
     const row=byTime.get(ROUNDS[i]);
     const result=room.querySelector(".result");
@@ -28,26 +44,30 @@ function paint(){
     room.classList.toggle("released",!!row);
     room.classList.remove("active","active-spin","blink-change");
     if(result)result.textContent=row?String(row.result_2d).trim():"--";
-    if(marketEls[0])marketEls[0].textContent=row?.set_value||"--";
-    if(marketEls[1])marketEls[1].textContent=row?.value_value||"--";
+    if(marketEls[0])marketEls[0].textContent=row?(row.set_value||"--"):liveSet;
+    if(marketEls[1])marketEls[1].textContent=row?(row.value_value||"--"):liveValue;
   });
 
-  const visible=ROUNDS.map(t=>byTime.get(t)).filter(Boolean);
-  const latest=visible.length?visible[visible.length-1]:null;
-  const hold=state.resultHold?.active?state.resultHold:null;
-  const held=hold?byTime.get(hold.round_time):null;
-  if(hero)hero.textContent=hold&&validResult(held)
-    ? String(held.result_2d).trim()
-    : (latest?String(latest.result_2d).trim():"--");
+  // Freeze the top Live 2D and its Admin-published SET/VALUE snapshot for
+  // exactly three minutes. Round cards keep their own permanent snapshots.
+  if(hero)hero.textContent=calculateLive2D(displaySet,displayValue);
 
   if(updated){
     const d=new Intl.DateTimeFormat("en-GB",{
       timeZone:"Asia/Yangon",day:"2-digit",month:"2-digit",year:"numeric",
       hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:true
     }).format(new Date(serverNow()));
-    updated.textContent=`Updated ${d}`;
+    if(holdActive){
+      const mm=String(Math.floor(holdRemaining/60)).padStart(2,"0");
+      const ss=String(holdRemaining%60).padStart(2,"0");
+      updated.classList?.add("show-publish-check");
+      updated.textContent=`Updated ${mm}:${ss}`;
+    }else{
+      updated.classList?.remove("show-publish-check");
+      updated.textContent=`Updated ${d}`;
+    }
   }
-  setStatus(true);
+  setStatus(!!market);
 }
 async function load(){
   if(loading)return;
@@ -59,6 +79,9 @@ async function load(){
     state=data;
     serverBase=Number(data.serverNow)||Date.now();
     perfBase=performance.now();
+    holdDeadline=data.resultHold?.active
+      ?serverNow()+Math.max(0,Number(data.resultHold.seconds_remaining)||0)*1000
+      :0;
     paint();
   }catch(error){
     console.error("Night Owl public state API:",error);
@@ -72,8 +95,10 @@ document.getElementById("menu")?.addEventListener("click",()=>{
 });
 async function start(){
   await load();
-  // A moderate polling interval keeps scheduled results fresh without causing UI flicker.
   setInterval(()=>{if(document.visibilityState==="visible")load()},5000);
+  setInterval(()=>{
+    if(document.visibilityState==="visible"&&state?.resultHold?.active)paint();
+  },1000);
 }
 window.addEventListener("online",load);
 window.addEventListener("focus",load);
