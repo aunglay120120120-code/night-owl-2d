@@ -24,6 +24,3 @@ main{background-image:url(art-v15.webp)}#status{left:36.5%;top:15.25%;width:3.5%
 .nz-live-blink{animation:nzLiveBlink 3500ms ease-in-out 3!important;transition:none!important}
 
 #updatedText.show-publish-check{gap:.35em}#updatedText.show-publish-check::before{content:"\2713";display:inline-grid;place-items:center;flex:none;width:1.15em;height:1.15em;border-radius:50%;background:#159b45;color:white;font-weight:bold;font-style:normal;line-height:1}
-
-/* Keep the original artwork's 2D LIVE badge unobstructed. The artwork already includes its green dot. */
-#status{display:none!important}
