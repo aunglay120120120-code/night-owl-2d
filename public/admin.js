@@ -11,9 +11,14 @@ function today(){
 function draw(results=[]){
   const m=new Map((results||[]).map(x=>[x.round_time,x]));
   $("adminRounds").innerHTML=ROUNDS.map(t=>{
-    const v=m.get(t)?.result_2d||"";
+    const row=m.get(t);
+    const v=row?.result_2d||"";
+    const isUpdated=Boolean(row?.is_public);
+    const status=isUpdated
+      ? '<span class="round-update-status updated" title="Published successfully">✓ Updated</span>'
+      : (row ? '<span class="round-update-status scheduled">◷ Scheduled</span>' : '<span class="round-update-status pending">Pending</span>');
     return `<div class="admin-round">
-      <b>${t}</b>
+      <div class="admin-round-heading"><b>${t}</b>${status}</div>
       <input inputmode="numeric" maxlength="2" data-time="${t}" value="${v}" placeholder="--">
     </div>`;
   }).join("");
@@ -251,3 +256,6 @@ function fillGift(g){if(giftKind==="daily"){$("giftDateFrom").value=g?.date_from
 async function loadGift(){if(!token)return;const date=giftKind==="daily"?$("giftDateFrom").value:$("giftWeekDate").value;if(!date)return;try{const r=await fetch(`/api/admin/gift?kind=${giftKind}&date=${encodeURIComponent(date)}&t=${Date.now()}`,{cache:"no-store",headers:{authorization:`Bearer ${token}`}});const d=await r.json();if(!r.ok)throw Error(d.error||"Load gift failed");fillGift(d.gift)}catch(e){$("giftMsg").textContent=e.message}}
 async function saveGift(){try{const data=giftKind==="daily"?{date_from:$("giftDateFrom").value,date_to:$("giftDateTo").value||$("giftDateFrom").value,main_number:$("giftMainNumber").value.trim(),pairs:splitLines($("giftPairs").value),title:$("giftDailyTitle").value.trim(),note:$("giftDailyNote").value.trim()}:{week_date:$("giftWeekDate").value,label:$("giftWeeklyLabel").value.trim(),items:[1,2,3,4].map(i=>({number:$(`giftW${i}n`).value.trim(),pairs:$( `giftW${i}p`).value.trim()})),note:$("giftWeeklyNote").value.trim()};const period=giftKind==="daily"?data.date_from:data.week_date;if(!period)throw Error("Date ထည့်ပါ။");$("giftMsg").textContent="Saving...";const r=await fetch("/api/admin/gift",{method:"POST",headers:{"content-type":"application/json",authorization:`Bearer ${token}`},body:JSON.stringify({kind:giftKind,period_key:period,data})});const d=await r.json();if(!r.ok)throw Error(d.error||"Save gift failed");$("giftMsg").textContent="Gift saved.";fillGift(data)}catch(e){$("giftMsg").textContent=e.message}}
 $("giftDailyTab").onclick=()=>giftSetTab("daily");$("giftWeeklyTab").onclick=()=>giftSetTab("weekly");$("giftLoad").onclick=loadGift;$("giftSave").onclick=saveGift;$("giftDateFrom").addEventListener("change",()=>{$("giftDateTo").value=$("giftDateTo").value||$("giftDateFrom").value;loadGift()});$("giftWeekDate").addEventListener("change",loadGift);$("giftDateFrom").value=today();$("giftDateTo").value=today();$("giftWeekDate").value=today();
+
+// Refresh round status so the ✓ appears after scheduled auto-publish.
+setInterval(()=>{if(token && !$('editor').hidden) loadDate();},15000);
