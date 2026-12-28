@@ -179,7 +179,7 @@ function normaliseMode(value) {
 }
 
 function isResultPublic(item) {
-  if (!item) return false;
+  if (!item || !clean2D(item.result_2d)) return false;
 
   const mode = normaliseMode(item.publish_mode);
 
