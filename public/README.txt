@@ -1,0 +1,1 @@
+Offline synthetic demonstration only. Open index.html using a local static server. After 10 seconds, sample 93 is held for 180 seconds, then synthetic animation resumes. History contains fixed sample data. No live API, admin, database or deployment configuration. History calendar is decorative in this demo. Browser visual test not performed.
