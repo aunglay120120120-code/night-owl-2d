@@ -14,7 +14,7 @@ const ROUND_RELEASE_HOURS = {
   "12:00 AM": 24
 };
 
-const RESULT_HOLD_SECONDS = 240;
+const RESULT_HOLD_SECONDS = 180;
 const TOKEN_TTL_SECONDS = 12 * 60 * 60;
 const MAX_BACKUP_ROWS = 5000;
 
@@ -206,27 +206,6 @@ function stableHash(text) {
   }
 
   return h >>> 0;
-}
-
-function generatedRoundValues(resultDate, roundTime) {
-  const h1 = stableHash(
-    `${resultDate}|${roundTime}|SET`
-  );
-
-  const h2 = stableHash(
-    `${resultDate}|${roundTime}|VALUE`
-  );
-
-  const set =
-    10000 + (h1 % 900000) / 100;
-
-  const value =
-    100000 + (h2 % 9000000);
-
-  return {
-    set: set.toFixed(2),
-    value: String(value)
-  };
 }
 
 function publicResult(item) {
@@ -681,18 +660,34 @@ async function handleSaveResult(
     }, 400);
   }
 
-  const setValue =
+  let setValue =
     body.set_value == null
       ? null
       : String(body.set_value).trim();
 
-  const valueValue =
+  let valueValue =
     body.value_value == null
       ? null
       : String(body.value_value).trim();
 
   const publishMode =
     normaliseMode(body.publish_mode);
+
+  // A Publish Now action snapshots the real upstream market values at publish time.
+  // Explicit admin-entered SET/VALUE remain authoritative.
+  if (publishMode === "now" && (!setValue || !valueValue)) {
+    const liveMarket = await fetchLiveMarket();
+    if (liveMarket?.ok) {
+      if (!setValue) setValue = liveMarket.set;
+      if (!valueValue) valueValue = liveMarket.value;
+    }
+    if (!setValue || !valueValue) {
+      return json({
+        success: false,
+        error: "Live SET/VALUE မရရှိသေးပါ။ SET နှင့် VALUE ကို Admin မှ ဖြည့်ပြီးမှ Publish လုပ်ပါ။"
+      }, 503);
+    }
+  }
 
   const autoPublish =
     (
@@ -1012,19 +1007,25 @@ async function lockReleasedMarketValues(
   if (!market?.ok) return;
 
   try {
-    const rows =
-      await queryResultsForDate(
-        env,
-        date,
-        true
-      );
+    const dates = Array.isArray(date) ? date : [date];
+    const rowsById = new Map();
+    for (const scanDate of dates) {
+      const rows = await queryResultsForDate(env, scanDate, true);
+      for (const item of rows) rowsById.set(item.id, item);
+    }
 
-    for (const item of rows) {
+    for (const item of rowsById.values()) {
+      // Freeze SET/VALUE only once the official/admin result is public.
+      // Waiting rounds must continue to display the current live market values.
+      if (!isResultPublic(item)) {
+        continue;
+      }
+
       if (
         !isRoundReleased(
           item.result_date,
           item.round_time
-        )
+        ) && normaliseMode(item.publish_mode) !== "now" && !item.published_at
       ) {
         continue;
       }
@@ -1083,7 +1084,7 @@ async function handleState(env) {
   const market =
     await fetchLiveMarket();
 
-  await lockReleasedMarketValues(env, date, market);
+  await lockReleasedMarketValues(env, publicDates, market);
 
   // Keep already-scheduled released market values stable in D1.
 
@@ -1126,6 +1127,8 @@ async function handleState(env) {
       active: true,
       round_time: newestPublishedRow.round_time,
       result_2d: newestPublishedRow.result_2d,
+      set_value: newestPublishedRow.set_value || "--",
+      value_value: newestPublishedRow.value_value || "--",
       elapsed_seconds: elapsedSeconds,
       seconds_remaining: RESULT_HOLD_SECONDS - elapsedSeconds,
       hold_until_ms: newestPublishedAt + RESULT_HOLD_SECONDS * 1000
@@ -1168,6 +1171,8 @@ async function handleState(env) {
               active: true,
               round_time: roundTime,
               result_2d: row.result_2d,
+              set_value: row.set_value || "--",
+              value_value: row.value_value || "--",
               elapsed_seconds: elapsedSeconds,
               seconds_remaining: RESULT_HOLD_SECONDS - elapsedSeconds,
               hold_until_ms: releaseMs + RESULT_HOLD_SECONDS * 1000
@@ -1791,12 +1796,9 @@ async function handleLogs(
 }
 
 async function cronAutoPublish(env) {
-  const date = getOperationalDate();
+  const dates = getPublicStateDates();
   const market = await fetchLiveMarket();
-  await lockReleasedMarketValues(env, date, market);
-
-  const dates =
-    getPublicStateDates();
+  await lockReleasedMarketValues(env, dates, market);
 
   const rowsById = new Map();
   for (const scanDate of dates) {
@@ -1831,7 +1833,9 @@ async function cronAutoPublish(env) {
         row.auto_publish ?? 1
       ) === 1 &&
       !row.published_at &&
-      released
+      released &&
+      Boolean(row.set_value) &&
+      Boolean(row.value_value)
     ) {
       await env.DB.prepare(`
         UPDATE app_results
