@@ -2,7 +2,7 @@ const ROUNDS=["05:00 PM","06:00 PM","07:00 PM","08:00 PM","09:00 PM","10:00 PM",
 const host=document.getElementById("historySections"), pick=document.getElementById("datePick");
 function myToday(){const p=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Yangon",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());const g=t=>p.find(x=>x.type===t)?.value||"";return `${g("year")}-${g("month")}-${g("day")}`}
 function fmt(d){const [y,m,day]=d.split("-");return `${y}/${m}/${day}`}
-function timeHTML(t){const a=t.split(" ");return `${a[0]}<br>${a[1]}`}
+function timeHTML(t){const a=t.split(" ");return `${a[0]} ${a[1]}`}
 function section(date,rows){
  const map=new Map(rows.map(x=>[x.round_time,x.result_2d||"--"]));
  return `<section class="history-section" data-date="${date}">
