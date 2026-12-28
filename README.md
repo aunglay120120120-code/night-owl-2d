@@ -1,5 +1,2 @@
-# Night Owl 2D V6
-
-Kraken ETH/USD public ticker; SET = price, VALUE = 24h ETH volume, matching NEW ZEALAND. Successful data cached for 10 seconds; 5-second timeout. Updated time is the successful fetch time in Asia/Yangon. Published results remain unchanged.
-
-Existing Cloudflare configuration and schema retained. Deploy with npm install and npm run deploy using the existing Cloudflare account and D1 binding. Do not recreate the database. Live deployment not tested.
+# Night Owl Offline Demo V2
+Requires Node.js. Run `npm start`, open http://127.0.0.1:8080 and use Demo Admin from the menu. No installation or internet needed. Admin and home must use the same browser profile and origin. Schedule is one-time and uses device local time; display uses Yangon time. Synthetic values only; history is empty by design. No live API, deployment, betting, or database. Run `npm test` for simulated-clock checks. Browser visual and real-time 180-second tests not performed.
