@@ -1127,8 +1127,6 @@ async function handleState(env) {
       active: true,
       round_time: newestPublishedRow.round_time,
       result_2d: newestPublishedRow.result_2d,
-      set_value: newestPublishedRow.set_value || "--",
-      value_value: newestPublishedRow.value_value || "--",
       elapsed_seconds: elapsedSeconds,
       seconds_remaining: RESULT_HOLD_SECONDS - elapsedSeconds,
       hold_until_ms: newestPublishedAt + RESULT_HOLD_SECONDS * 1000
@@ -1171,8 +1169,6 @@ async function handleState(env) {
               active: true,
               round_time: roundTime,
               result_2d: row.result_2d,
-              set_value: row.set_value || "--",
-              value_value: row.value_value || "--",
               elapsed_seconds: elapsedSeconds,
               seconds_remaining: RESULT_HOLD_SECONDS - elapsedSeconds,
               hold_until_ms: releaseMs + RESULT_HOLD_SECONDS * 1000
