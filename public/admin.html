@@ -36,6 +36,13 @@ body.admin8-page{color-scheme:dark;background:radial-gradient(ellipse at 50% 0%,
 .admin8-page .admin8 h2{line-height:1.35}
 @media(max-width:520px){.admin8-page .today-result-panel,.admin8-page .admin-tool-card,.admin8-page .gift-admin-panel,.admin8-page .admin-log-panel{padding:14px}}
 
+.admin8-page .live-control-prominent{margin:16px 0 20px;padding:18px;border:2px solid #ffcf54;box-shadow:0 0 16px #d62b3c55;background:linear-gradient(145deg,#2b1018,#100b10)}
+.admin8-page .live-control-prominent h2{font-size:21px;margin:0 0 10px;color:#ffdc73}
+.live-control-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+.live-control-actions button{min-height:48px;font-weight:800}
+.live-control-actions button:disabled{opacity:.45;filter:grayscale(.6)}
+@media(max-width:420px){.live-control-actions{grid-template-columns:1fr}}
+
 .admin-round-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .round-update-status{font-size:12px;font-weight:800;line-height:1.3;padding:4px 8px;border-radius:999px;white-space:nowrap}
 .round-update-status.updated{color:#a8ffc5;background:#103c27;border:1px solid #28a85d}
@@ -61,6 +68,16 @@ body.admin8-page{color-scheme:dark;background:radial-gradient(ellipse at 50% 0%,
 
   <section id="editor" hidden>
     <a href="/" class="app-return-link">↗ ညဇီးကွက် 2D App သို့ သွားရန်</a>
+    <section class="admin-tool-card live-control-prominent" aria-labelledby="liveControlTitle">
+      <h2 id="liveControlTitle">🌙 Live Market Control</h2>
+      <div id="marketControlStatus" class="status-detail">AUTO MODE — Opens automatically at 03:30 PM</div>
+      <div class="live-control-actions">
+        <button id="marketOpenBtn" type="button" class="schedule-btn">Open Live Now</button>
+        <button id="marketAutoBtn" type="button" class="undo-btn">Return to Auto Schedule</button>
+      </div>
+      <div id="marketControlMsg" class="status-detail" aria-live="polite">03:30 PM တွင် အလိုအလျောက် ဖွင့်မည်။</div>
+    </section>
+
     <section class="today-result-panel">
       <h2>Today Round Result</h2>
       <p class="today-help">SET / VALUE ထည့်ပါ။ 2D ကို အလိုအလျောက်တွက်ပေးပါမယ်။</p>
@@ -104,13 +121,6 @@ body.admin8-page{color-scheme:dark;background:radial-gradient(ellipse at 50% 0%,
         <div id="systemStatus" class="status-line">Checking...</div>
         <div id="systemStatusDetail" class="status-detail">Database / server status</div>
         <button id="refreshStatus" type="button">Refresh Status</button>
-      </div>
-
-      <div class="admin-tool-card">
-        <h2>🌙 Live Market Control</h2>
-        <div id="marketControlStatus" class="status-detail">Automatic schedule: 03:30 PM</div>
-        <button id="marketControlBtn" type="button">Open Live Now</button>
-        <div id="marketControlMsg" class="status-detail">03:30 PM တွင် အလိုအလျောက် ပြန်ဖွင့်မည်။</div>
       </div>
 
       <div class="admin-tool-card">
@@ -171,6 +181,6 @@ body.admin8-page{color-scheme:dark;background:radial-gradient(ellipse at 50% 0%,
     </section>
   </section>
 </main>
-<script src="/admin.js?v=7.1"></script>
+<script src="/admin.js?v=7.2"></script>
 </body>
 </html>
