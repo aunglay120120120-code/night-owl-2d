@@ -279,6 +279,14 @@ async function ensureSchema(env) {
     )
   `).run();
 
+  await env.DB.prepare(`
+    CREATE TABLE IF NOT EXISTS app_market_control (
+      control_key TEXT PRIMARY KEY,
+      control_value TEXT NOT NULL,
+      updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+    )
+  `).run();
+
   // Gift-number content is isolated in its own table so existing 2D results are untouched.
   await env.DB.prepare(`
     CREATE TABLE IF NOT EXISTS app_gifts (
@@ -1074,28 +1082,81 @@ async function lockReleasedMarketValues(
   }
 }
 
+async function getMarketControl(env) {
+  await ensureSchema(env);
+  const row = await env.DB.prepare(`
+    SELECT control_value FROM app_market_control WHERE control_key='manual_open' LIMIT 1
+  `).first();
+  return { manual_open: String(row?.control_value || '0') === '1' };
+}
+
+async function handleMarketControl(request, env) {
+  if (!(await requireAdmin(request, env))) {
+    return json({ success:false, error:"Unauthorized." }, 401);
+  }
+  const body = await readJson(request);
+  const mode = String(body?.mode || '').toLowerCase();
+  if (!['open','auto'].includes(mode)) {
+    return json({ success:false, error:"Invalid mode." }, 400);
+  }
+  await ensureSchema(env);
+  const value = mode === 'open' ? '1' : '0';
+  await env.DB.prepare(`
+    INSERT INTO app_market_control(control_key,control_value,updated_at)
+    VALUES('manual_open',?,CURRENT_TIMESTAMP)
+    ON CONFLICT(control_key) DO UPDATE SET control_value=excluded.control_value,updated_at=CURRENT_TIMESTAMP
+  `).bind(value).run();
+  await logAdmin(env, mode === 'open' ? 'MARKET_MANUAL_OPEN' : 'MARKET_AUTO_SCHEDULE', {mode});
+  return json({success:true,manual_open:mode === 'open',message:mode === 'open'?'Live market manually opened.':'Automatic schedule restored.'});
+}
+
+function getMarketWindow(manualOpen, parts = getMyanmarNow()) {
+  const minuteOfDay = parts.hour * 60 + parts.minute + parts.second / 60;
+  const inMidnightHold = minuteOfDay >= 0 && minuteOfDay < 60;
+  const scheduledOpen = minuteOfDay >= (15 * 60 + 30);
+  const open = Boolean(manualOpen || scheduledOpen);
+  return {
+    open,
+    manual_open: Boolean(manualOpen),
+    midnight_hold: !manualOpen && inMidnightHold,
+    closed: !open,
+    message: open ? '' : 'Night Owl 2D UPDATE : 03:30 PM'
+  };
+}
+
 async function handleState(env) {
-  const date =
-    getOperationalDate();
-
-  const publicDates =
-    getPublicStateDates();
-
-  const market =
-    await fetchLiveMarket();
-
-  await lockReleasedMarketValues(env, publicDates, market);
+  const date = getOperationalDate();
+  const publicDates = getPublicStateDates();
+  const control = await getMarketControl(env);
+  const windowState = getMarketWindow(control.manual_open);
+  let market = windowState.open
+    ? await fetchLiveMarket()
+    : {ok:false,set:"--",value:"--",source:"Tartay 2D Live Market API",closed:true};
+  if (market?.ok) await lockReleasedMarketValues(env, publicDates, market);
 
   // Keep already-scheduled released market values stable in D1.
 
   // At midnight the admin may publish the current calendar day's 12:00 AM
   // result while the operational date is still the previous date.  Include
   // both dates so Publish Now becomes visible immediately.
-  const results =
-    await queryPublicResultsForDates(
-      env,
-      publicDates
-    );
+  let results = await queryPublicResultsForDates(env, publicDates);
+
+  // Daily market downtime: keep only the final midnight round for one hour,
+  // then hide today's round cards until the automatic 03:30 PM reopening.
+  if (!windowState.open) {
+    if (windowState.midnight_hold) {
+      const yesterday = shiftDateText(getMyanmarCalendarDate(), -1);
+      const midnightRows = await queryPublicResultsForDates(env, [...new Set([yesterday, getMyanmarCalendarDate()])]);
+      const finalMidnight = midnightRows.filter(row => row.round_time === '12:00 AM')
+        .sort((a,b) => Date.parse(b.published_at || b.updated_at || 0) - Date.parse(a.published_at || a.updated_at || 0))[0];
+      results = finalMidnight ? [finalMidnight] : [];
+      if (finalMidnight) {
+        market = {ok:true,set:finalMidnight.set_value || '--',value:finalMidnight.value_value || '--',source:'Frozen 12:00 AM official result',frozen:true};
+      }
+    } else {
+      results = [];
+    }
+  }
 
   const nowMs =
     myanmarPseudoEpoch();
@@ -1133,7 +1194,7 @@ async function handleState(env) {
     };
   }
 
-  if (!resultHold) {
+  if (!resultHold && windowState.open) {
     for (
       let i = ROUNDS.length - 1;
       i >= 0;
@@ -1188,6 +1249,7 @@ async function handleState(env) {
   let preSpin = null;
 
   if (
+    windowState.open &&
     !resultHold &&
     nextRound &&
     nextRound.seconds_until > 0
@@ -1223,6 +1285,7 @@ async function handleState(env) {
     resultHold,
     preSpin,
     market,
+    marketWindow: windowState,
     rounds: ROUNDS,
     results
   });
@@ -1525,6 +1588,7 @@ async function handleAdminStatus(request, env) {
 
   const lastAdmin = adminLogs.results?.[0] || null;
   const lastError = errorLogs.results?.[0] || null;
+  const marketControl = await getMarketControl(env);
 
   return json({
     success: true,
@@ -1534,6 +1598,8 @@ async function handleAdminStatus(request, env) {
     calendar_date: getMyanmarCalendarDate(),
     myanmarNow: getMyanmarNow(),
     serverNow: Date.now(),
+    market_control: marketControl,
+    market_window: getMarketWindow(marketControl.manual_open),
     result_count: Number(resultCount?.count || 0),
     last_admin_action: lastAdmin,
     last_error: lastError
@@ -1792,6 +1858,10 @@ async function handleLogs(
 }
 
 async function cronAutoPublish(env) {
+  const now = getMyanmarNow();
+  const minuteOfDay = now.hour * 60 + now.minute;
+  const control = await getMarketControl(env);
+  if (!control.manual_open && minuteOfDay >= 60 && minuteOfDay < (15 * 60 + 30)) return;
   const dates = getPublicStateDates();
   const market = await fetchLiveMarket();
   await lockReleasedMarketValues(env, dates, market);
@@ -2025,6 +2095,13 @@ export default {
           request,
           env
         );
+      }
+
+      // =========================================
+      // Admin market open / automatic schedule
+      // =========================================
+      if (request.method === "POST" && url.pathname === "/api/admin/market-control") {
+        return handleMarketControl(request, env);
       }
 
       // =========================================
