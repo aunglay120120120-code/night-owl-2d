@@ -1113,16 +1113,17 @@ async function handleMarketControl(request, env) {
 function getMarketWindow(manualOpen, parts = getMyanmarNow()) {
   const minuteOfDay = parts.hour * 60 + parts.minute + parts.second / 60;
   const inMidnightHold = minuteOfDay >= 0 && minuteOfDay < 60;
-  // Market opens at 03:30 PM and remains open through the midnight round.
-  // Keep the final 12:00 AM result visible until 01:00 AM, then close until 03:30 PM.
-  const scheduledOpen = minuteOfDay >= (15 * 60 + 30) || minuteOfDay < 60;
+  // Market opens at 12:00 PM so the 05:00 PM round's live SET/VALUE
+  // is visible in advance, and remains open through the midnight round.
+  // Keep the final 12:00 AM result visible until 01:00 AM, then close until 12:00 PM.
+  const scheduledOpen = minuteOfDay >= (12 * 60) || minuteOfDay < 60;
   const open = Boolean(manualOpen || scheduledOpen);
   return {
     open,
     manual_open: Boolean(manualOpen),
     midnight_hold: !manualOpen && inMidnightHold,
     closed: !open,
-    message: open ? '' : 'Night Owl 2D UPDATE : 03:30 PM'
+    message: open ? '' : 'Night Owl 2D UPDATE : 12:00 PM'
   };
 }
 
