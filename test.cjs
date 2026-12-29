@@ -42,6 +42,15 @@ function runApp(payload) {
   assert.equal(open.rooms[0].market[0].textContent,'1423.67','only current round should show live SET');
   assert.equal(open.rooms[0].market[1].textContent,'58324.91','only current round should show live VALUE');
   for(let i=1;i<8;i++){assert.equal(open.rooms[i].result.textContent,'--');assert.equal(open.rooms[i].market[0].textContent,'--');assert.equal(open.rooms[i].market[1].textContent,'--');}
+  const preOpen=await runApp({success:true,serverNow:Date.now(),myanmarNow:{hour:16,minute:30,second:0},market:{ok:true,set:'1423.67',value:'58324.91'},marketWindow:{open:true,closed:false,midnight_hold:false},results:[]});
+  assert.equal(preOpen.rooms[0].market[0].textContent,'1423.67','03:30 PM onward should show live SET in 05 PM round');
+  for(let i=1;i<8;i++) assert.equal(preOpen.rooms[i].market[0].textContent,'--');
+  const nextAt504=await runApp({success:true,serverNow:Date.now(),myanmarNow:{hour:17,minute:4,second:0},market:{ok:true,set:'1423.67',value:'58324.91'},marketWindow:{open:true,closed:false,midnight_hold:false},results:[{round_time:'05:00 PM',result_2d:'12',set_value:'1111.11',value_value:'22222.22'}]});
+  assert.equal(nextAt504.rooms[0].result.textContent,'12','previous official result remains visible');
+  assert.equal(nextAt504.rooms[0].market[0].textContent,'1111.11','previous round SET remains visible');
+  assert.equal(nextAt504.rooms[1].market[0].textContent,'1423.67','06 PM round receives current live SET after 05:04 PM');
+  assert.equal(nextAt504.rooms[1].market[1].textContent,'58324.91');
+  for(let i=2;i<8;i++) assert.equal(nextAt504.rooms[i].market[0].textContent,'--','future round SET must stay hidden');
   const frozen=await runApp({success:true,serverNow:Date.now(),myanmarNow:{hour:17,minute:1,second:0},market:{ok:true,set:'1423.67',value:'58324.91'},marketWindow:{open:true,closed:false,midnight_hold:false},resultHold:{active:true,round_time:'05:00 PM',result_2d:'12'},results:[{round_time:'05:00 PM',result_2d:'12',set_value:'1111.11',value_value:'22222.22'}]});
   assert.equal(frozen.hero.textContent,'12','top Live 2D should freeze during official result hold');
   assert.equal(frozen.rooms[0].result.textContent,'12');
@@ -55,5 +64,5 @@ function runApp(payload) {
   assert.equal(midnight.rooms[7].result.textContent,'74');
   assert.equal(midnight.rooms[0].result.textContent,'--');
   assert.equal(midnight.hero.textContent,'74');
-  console.log('PASS: admin manual control, 03:30 PM auto-open, 3-minute official freeze, active-round-only SET/VALUE, 12 AM freeze and daily closure');
+  console.log('PASS: 03:30 PM pre-open round, 05:04 PM next-round transition, previous result retention, active-round-only SET/VALUE, 3-minute freeze, midnight hold and daily closure');
 })().catch(e=>{console.error(e);process.exitCode=1});
