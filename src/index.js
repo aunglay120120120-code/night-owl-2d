@@ -1113,7 +1113,9 @@ async function handleMarketControl(request, env) {
 function getMarketWindow(manualOpen, parts = getMyanmarNow()) {
   const minuteOfDay = parts.hour * 60 + parts.minute + parts.second / 60;
   const inMidnightHold = minuteOfDay >= 0 && minuteOfDay < 60;
-  const scheduledOpen = minuteOfDay >= (15 * 60 + 30);
+  // Market opens at 03:30 PM and remains open through the midnight round.
+  // Keep the final 12:00 AM result visible until 01:00 AM, then close until 03:30 PM.
+  const scheduledOpen = minuteOfDay >= (15 * 60 + 30) || minuteOfDay < 60;
   const open = Boolean(manualOpen || scheduledOpen);
   return {
     open,
@@ -1143,8 +1145,7 @@ async function handleState(env) {
 
   // Daily market downtime: keep only the final midnight round for one hour,
   // then hide today's round cards until the automatic 03:30 PM reopening.
-  if (!windowState.open) {
-    if (windowState.midnight_hold) {
+  if (windowState.midnight_hold) {
       const yesterday = shiftDateText(getMyanmarCalendarDate(), -1);
       const midnightRows = await queryPublicResultsForDates(env, [...new Set([yesterday, getMyanmarCalendarDate()])]);
       const finalMidnight = midnightRows.filter(row => row.round_time === '12:00 AM')
@@ -1152,10 +1153,11 @@ async function handleState(env) {
       results = finalMidnight ? [finalMidnight] : [];
       if (finalMidnight) {
         market = {ok:true,set:finalMidnight.set_value || '--',value:finalMidnight.value_value || '--',source:'Frozen 12:00 AM official result',frozen:true};
+      } else {
+        market = {ok:false,set:'--',value:'--',source:'Frozen 12:00 AM official result',frozen:true};
       }
-    } else {
-      results = [];
-    }
+  } else if (!windowState.open) {
+    results = [];
   }
 
   const nowMs =
