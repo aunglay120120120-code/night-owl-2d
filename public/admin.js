@@ -35,6 +35,7 @@ async function login(){
     $("editor").hidden=false;
     $("loginMsg").textContent="";
     await loadDate();
+    await loadSystemStatus();
   }catch(e){$("loginMsg").textContent=e.message}
 }
 async function loadDate(){
@@ -159,6 +160,7 @@ if(token){
   $("loginBox").hidden=true;
   $("editor").hidden=false;
   loadDate();
+  loadSystemStatus();
 }
 
 
@@ -175,6 +177,9 @@ async function loadSystemStatus(){
     const now=d.myanmarNow||{};
     $("systemStatusDetail").textContent =
       `DB: ${d.database} · Date: ${d.calendar_date||"--"} · Results: ${d.result_count||0} · Time: ${String(now.hour??"--").padStart(2,"0")}:${String(now.minute??"--").padStart(2,"0")}:${String(now.second??"--").padStart(2,"0")}`;
+    const manualOpen=Boolean(d.market_control?.manual_open);
+    if($("marketControlStatus")) $("marketControlStatus").textContent=manualOpen?"MANUAL OPEN — Live API is enabled":"AUTO MODE — Closed 01:00 AM to 03:30 PM; opens automatically at 03:30 PM";
+    if($("marketControlBtn")) $("marketControlBtn").textContent=manualOpen?"Return to Auto Schedule":"Open Live Now";
   }catch(e){
     $("systemStatus").textContent="● ERROR";
     $("systemStatus").className="status-line bad";
@@ -259,3 +264,16 @@ $("giftDailyTab").onclick=()=>giftSetTab("daily");$("giftWeeklyTab").onclick=()=
 
 // Refresh round status so the ✓ appears after scheduled auto-publish.
 setInterval(()=>{if(token && !$('editor').hidden) loadDate();},15000);
+
+async function toggleMarketControl(){
+  const manualOpen=$("marketControlBtn").textContent.includes("Return to Auto");
+  const mode=manualOpen?"auto":"open";
+  $("marketControlMsg").textContent=mode==="open"?"Opening live market...":"Restoring automatic schedule...";
+  try{
+    const r=await fetch("/api/admin/market-control",{method:"POST",headers:{"content-type":"application/json",authorization:`Bearer ${token}`},body:JSON.stringify({mode})});
+    const d=await r.json();if(!r.ok)throw Error(d.error||"Market control failed");
+    $("marketControlMsg").textContent=mode==="open"?"Live market opened manually.":"Automatic schedule restored. Auto open at 03:30 PM.";
+    await loadSystemStatus();
+  }catch(e){$("marketControlMsg").textContent=e.message}
+}
+$("marketControlBtn")?.addEventListener("click",toggleMarketControl);
