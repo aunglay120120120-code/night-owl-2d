@@ -153,6 +153,14 @@ $("undoPublish").onclick=undoTodayRound;
 $("resultDate").value=today();
 draw([]);
 $("loginBtn").onclick=login;
+$("logoutBtn").onclick=()=>{
+  token="";
+  localStorage.removeItem("nightOwlAdminToken");
+  $("password").value="";
+  $("editor").hidden=true;
+  $("loginBox").hidden=false;
+  window.location.reload();
+};
 $("loadDate").onclick=loadDate;
 $("saveAll").onclick=saveAll;
 $("password").addEventListener("keydown",e=>{if(e.key==="Enter")login()});
