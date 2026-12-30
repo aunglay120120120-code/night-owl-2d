@@ -20,12 +20,7 @@ body.history-new{background:radial-gradient(circle at 50% 18%,#082354 0,#031633 
 .history-section{margin-bottom:52px}.history-section .datebar{margin-bottom:36px}.hnote{margin-top:20px;border-radius:38px;background:rgba(7,49,105,.72);padding:20px;text-align:center;font-size:23px}
 @media(max-width:700px){.hwrap{padding:20px 16px 36px}.htop{grid-template-columns:64px 1fr 64px}.htitle{font-size:34px}.hicon{width:56px;height:56px;font-size:30px}.datebar{font-size:28px;padding:18px 22px;border-radius:20px}.hgrid{gap:12px 10px}.rtime{font-size:19px;min-height:48px}.rbox{width:100%;font-size:32px;border-radius:16px}.hnote{font-size:16px;margin-top:38px}}
 
-/* v6.31 History copy protection */
-.history-new, .history-new * {
-  -webkit-user-select:none !important;
-  user-select:none !important;
-  -webkit-touch-callout:none !important;
-}
+
 body.history-new{background:#080c12}.datebar,.rbox{background:linear-gradient(#350707,#090909);border-color:#ff332b;box-shadow:0 0 8px #f22}.hicon,.hicon.cal{background:#170505;border-color:#ff332b;box-shadow:none}
 .round{border:2px solid #ff332b;border-radius:18px;background:radial-gradient(ellipse at center,#390b0b,#090909 75%);box-shadow:0 0 8px #f22;padding:8px}.rtime{min-height:0;background:#ffda48;color:#160c05;border-radius:20px;margin:auto;width:fit-content;padding:4px 16px;display:block}.rbox{border:0;box-shadow:none;background:none;margin:4px auto 0;aspect-ratio:2.8/1;color:white}
 
@@ -45,7 +40,7 @@ body.history-new{margin:0;background:#080b12 url('night.jpg') center center/cove
 .datebar{margin:22px 0 32px;padding:22px 12px;justify-content:center;gap:12px;border:1px solid #e8d6d6;border-radius:20px;font-size:clamp(20px,6vw,34px);box-shadow:0 0 9px #e54b4b;}.datebar span:first-child{font-size:1em;}
 .hgrid{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 8px;}.round{padding:8px 2px 6px;min-width:0;aspect-ratio: .69;border:2px solid #d9caca;border-radius:12px;background:linear-gradient(#10050755,#10050788),url('history-owl.webp') center/cover no-repeat;box-shadow:0 0 7px 2px #c64a4a;display:flex;flex-direction:column;justify-content:space-between;}.rtime{background:none;color:#ffe18a;font-size:clamp(11px,3.2vw,20px);padding:0;white-space:normal;line-height:1.15;}.rbox{font-size:clamp(23px,6vw,36px);margin:0;aspect-ratio:auto;flex:1;}.hnote{background:rgba(30,8,12,.8);border:1px solid #a74b50;font-size:clamp(12px,3.5vw,19px);padding:18px 8px;margin-top:38px;}.history-section{margin-bottom:38px;}
 </style>
-</head>
+<link rel="stylesheet" href="/ui-protection.css?v=1"><script src="/ui-protection.js?v=1" defer></script></head>
 <body class="history-new">
 <main class="hwrap">
   <div class="htop">
@@ -58,12 +53,5 @@ body.history-new{margin:0;background:#080b12 url('night.jpg') center center/cove
   <div class="hnote">🛡️ &nbsp; Live result history from server.</div>
 </main>
 <script src="history.js?v=21"></script>
-<script>
-/* v6.31 History copy protection */
-document.addEventListener('copy', e => e.preventDefault());
-document.addEventListener('cut', e => e.preventDefault());
-document.addEventListener('contextmenu', e => e.preventDefault());
-document.addEventListener('selectstart', e => e.preventDefault());
-document.addEventListener('dragstart', e => e.preventDefault());
-</script></body>
+</body>
 </html>

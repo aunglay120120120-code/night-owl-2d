@@ -3,6 +3,23 @@ const ROUNDS=["05:00 PM","06:00 PM","07:00 PM","08:00 PM","09:00 PM","10:00 PM",
 let token=localStorage.getItem("nightOwlAdminToken")||"";
 const $=id=>document.getElementById(id);
 
+// History editor: keep unsaved numbers on screen until explicitly saved/discarded.
+let loadedDate="", historyBusy=false, autoLoading=false, loadId=0;
+let baseline=new Map();
+const historyInputs=()=>[...document.querySelectorAll(".admin-round input")];
+const historyDirty=()=>historyInputs().some(el=>el.value.trim()!==(baseline.get(el.dataset.time)||""));
+const historyFocused=()=>historyInputs().includes(document.activeElement);
+function lockHistory(on){
+  $("resultDate").disabled=on;
+  $("loadDate").disabled=on;
+  $("saveAll").disabled=on;
+  historyInputs().forEach(el=>el.disabled=on);
+}
+function setBaseline(){
+  baseline=new Map(historyInputs().map(el=>[el.dataset.time,el.value.trim()]));
+}
+
+
 function today(){
   const p=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Yangon",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());
   const g=t=>p.find(x=>x.type===t)?.value||"";
@@ -38,12 +55,22 @@ async function login(){
     await loadSystemStatus();
   }catch(e){$("loginMsg").textContent=e.message}
 }
-async function loadDate(){
-  draw([]); // eight rounds are always visible
+async function loadDate({auto=false,force=false}={}){
+  const date=$("resultDate").value;
+  if(!token||!date||historyBusy)return false;
+  // Never redraw while typing, when unsaved edits exist, or during a save.
+  if(auto&&(historyDirty()||historyFocused()||autoLoading||loadedDate!==date))return false;
+  if(!auto&&!force&&historyDirty()&&!window.confirm("မသိမ်းရသေးတဲ့ ဂဏန်းတွေရှိပါတယ်။ ပယ်ပြီး ပြန်ဖွင့်မလား?")){
+    if(loadedDate)$("resultDate").value=loadedDate;
+    return false;
+  }
+  const id=++loadId;
+  if(auto)autoLoading=true;
+  else {historyBusy=true;lockHistory(true);}
   try{
-    const date=$("resultDate").value;
     const r=await fetch(`/api/admin/state?date=${encodeURIComponent(date)}&t=${Date.now()}`,{cache:"no-store",headers:{"authorization":`Bearer ${token}`}});
     const d=await r.json();
+    if(id!==loadId||date!==$("resultDate").value)return false;
     if(!r.ok){
       if(r.status===401){
         token="";
@@ -54,32 +81,66 @@ async function loadDate(){
       }
       throw new Error(d.error||"Load failed");
     }
+    // A request started before typing may finish after typing has begun.
+    if(auto&&(historyDirty()||historyFocused()||historyBusy))return false;
     draw(Array.isArray(d.results)?d.results:[]);
-    $("saveMsg").textContent="";
+    loadedDate=date;
+    setBaseline();
+    if(!auto)$("saveMsg").textContent="";
+    return true;
   }catch(e){
-    $("saveMsg").textContent=e.message;
+    if(id===loadId&&!auto){
+      if(loadedDate)$("resultDate").value=loadedDate;
+      $("saveMsg").textContent=e.message;
+    }
+    return false;
+  }finally{
+    if(auto)autoLoading=false;
+    else {historyBusy=false;lockHistory(false);}
   }
 }
 async function saveAll(){
-  $("saveMsg").textContent="Saving...";
+  if(historyBusy)return;
   const date=$("resultDate").value;
-  const inputs=[...document.querySelectorAll(".admin-round input")];
+  if(!loadedDate||loadedDate!==date){
+    $("saveMsg").textContent="Load Date ကိုနှိပ်ပြီး ရက်စွဲအရင်စစ်ပါ။";
+    return;
+  }
+  const edits=historyInputs().map(el=>({time:el.dataset.time,value:el.value.trim()}))
+    .filter(x=>x.value!==(baseline.get(x.time)||""));
+  if(!edits.length){$("saveMsg").textContent="သိမ်းရန် ဂဏန်းအသစ်မရှိပါ။";return;}
+  // Validate every edit before sending anything. Never delete an existing value silently.
+  for(const x of edits){
+    if(!/^\d{2}$/.test(x.value)){
+      $("saveMsg").textContent=`${x.time}: enter exactly 2 digits`;
+      return;
+    }
+  }
+  ++loadId; // invalidate any refresh already in flight
+  historyBusy=true;lockHistory(true);
+  $("saveMsg").textContent="Saving...";
+  let saved=0;
   try{
-    for(const el of inputs){
-      const v=el.value.trim();
-      if(!v) continue;
-      if(!/^\d{2}$/.test(v)) throw new Error(`${el.dataset.time}: enter exactly 2 digits`);
+    for(const x of edits){
       const r=await fetch("/api/admin/result",{
         method:"POST",
         headers:{"content-type":"application/json","authorization":`Bearer ${token}`},
-        body:JSON.stringify({result_date:date,round_time:el.dataset.time,result_2d:v,publish_mode:"schedule",auto_publish:true})
+        body:JSON.stringify({result_date:date,round_time:x.time,result_2d:x.value,publish_mode:"schedule",auto_publish:true})
       });
       const d=await r.json();
-      if(!r.ok) throw new Error(d.error||`Save failed: ${el.dataset.time}`);
+      if(!r.ok) throw new Error(d.error||`Save failed: ${x.time}`);
+      baseline.set(x.time,x.value);
+      saved++;
     }
-    $("saveMsg").textContent="Saved.";
-    await loadDate();
-  }catch(e){$("saveMsg").textContent=e.message}
+  }catch(e){
+    // Preserve all input values. Retrying will submit the unsaved rounds only.
+    $("saveMsg").textContent=`Saved ${saved}/${edits.length}. ${e.message} — ကျန်ဂဏန်းများ ပြန် Save လုပ်ပါ။`;
+    return;
+  }finally{
+    historyBusy=false;lockHistory(false);
+  }
+  const ok=await loadDate({force:true});
+  $("saveMsg").textContent=ok?`✓ Saved ${saved} round(s).`:`✓ Saved ${saved} round(s). Load Date ဖြင့် အတည်ပြုပါ။`;
 }
 
 function calc2DFromSetValue(setValue,valueValue){
@@ -124,7 +185,7 @@ async function saveTodayRound(mode){
     $("todayMsg").textContent=mode==="now"
       ?`${round} published now.`
       :`${round} schedule saved.${autoPublish?" Round အချိန်ရောက်မှ Auto Publish လုပ်မယ်။":" User ဘက်မှာ ဖျောက်ထားမယ်။"}`;
-    await loadDate();
+    await loadDate({auto:true});
   }catch(e){$("todayMsg").textContent=e.message}
 }
 async function undoTodayRound(){
@@ -140,7 +201,7 @@ async function undoTodayRound(){
     if(!r.ok)throw new Error(d.error||"Undo publish failed");
     $("autoPublish").checked=false;
     $("todayMsg").textContent=`${round} hidden. User ဘက်မှာ SET / VALUE / 2D ကို -- ပြမယ်။`;
-    await loadDate();
+    await loadDate({auto:true});
   }catch(e){$("todayMsg").textContent=e.message}
 }
 $("todaySet").addEventListener("input",updateToday2D);
@@ -161,7 +222,8 @@ $("logoutBtn").onclick=()=>{
   $("loginBox").hidden=false;
   window.location.reload();
 };
-$("loadDate").onclick=loadDate;
+$("loadDate").onclick=()=>loadDate();
+$("resultDate").addEventListener("change",()=>loadDate());
 $("saveAll").onclick=saveAll;
 $("password").addEventListener("keydown",e=>{if(e.key==="Enter")login()});
 if(token){
@@ -232,7 +294,7 @@ async function restoreBackup(file){
     });
     const d=await r.json(); if(!r.ok)throw Error(d.error||"Restore failed");
     $("backupMsg").textContent=`Restored ${d.rows||0} rows (merge).`;
-    await loadDate(); loadAdminLogs(); loadSystemStatus();
+    await loadDate({auto:true}); loadAdminLogs(); loadSystemStatus();
   }catch(e){$("backupMsg").textContent=e.message}
 }
 function updateAdminCountdown(){
@@ -271,7 +333,7 @@ async function saveGift(){try{const data=giftKind==="daily"?{date_from:$("giftDa
 $("giftDailyTab").onclick=()=>giftSetTab("daily");$("giftWeeklyTab").onclick=()=>giftSetTab("weekly");$("giftLoad").onclick=loadGift;$("giftSave").onclick=saveGift;$("giftDateFrom").addEventListener("change",()=>{$("giftDateTo").value=$("giftDateTo").value||$("giftDateFrom").value;loadGift()});$("giftWeekDate").addEventListener("change",loadGift);$("giftDateFrom").value=today();$("giftDateTo").value=today();$("giftWeekDate").value=today();
 
 // Refresh round status so the ✓ appears after scheduled auto-publish.
-setInterval(()=>{if(token && !$('editor').hidden) loadDate();},15000);
+setInterval(()=>{if(token && !$('editor').hidden) loadDate({auto:true});},15000);
 
 async function toggleMarketControl(){
   const manualOpen=$("marketControlBtn").textContent.includes("Return to Auto");
