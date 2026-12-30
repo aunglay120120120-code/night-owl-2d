@@ -92,7 +92,7 @@ function getOperationalDate() {
     Date.UTC(now.year, now.month - 1, now.day)
   );
 
-  if (now.hour === 0 && now.minute < 15) {
+  if (now.hour === 0) {
     date.setUTCDate(date.getUTCDate() - 1);
   }
 
@@ -1144,14 +1144,15 @@ async function handleState(env) {
   // both dates so Publish Now becomes visible immediately.
   let results = await queryPublicResultsForDates(env, publicDates);
 
-  // Daily market downtime: keep only the final midnight round for one hour,
-  // then hide today's round cards until the automatic 03:30 PM reopening.
+  // Daily market downtime: retain all evening rounds for one hour,
+  // then hide today's round cards until the automatic 12:00 PM reopening.
   if (windowState.midnight_hold) {
       const yesterday = shiftDateText(getMyanmarCalendarDate(), -1);
-      const midnightRows = await queryPublicResultsForDates(env, [...new Set([yesterday, getMyanmarCalendarDate()])]);
+      const midnightRows = await queryPublicResultsForDates(env, [yesterday, getMyanmarCalendarDate()]);
       const finalMidnight = midnightRows.filter(row => row.round_time === '12:00 AM')
         .sort((a,b) => Date.parse(b.published_at || b.updated_at || 0) - Date.parse(a.published_at || a.updated_at || 0))[0];
-      results = finalMidnight ? [finalMidnight] : [];
+      results = (await queryPublicResultsForDates(env, [yesterday])).filter(row => row.round_time !== "12:00 AM");
+      if (finalMidnight) results.push(finalMidnight);
       if (finalMidnight) {
         market = {ok:true,set:finalMidnight.set_value || '--',value:finalMidnight.value_value || '--',source:'Frozen 12:00 AM official result',frozen:true};
       } else {
