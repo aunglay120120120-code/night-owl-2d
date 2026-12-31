@@ -20,6 +20,12 @@ function setBaseline(){
 }
 
 
+// 00:00–00:59 belongs to the previous evening's eight-round session.
+function operationalToday(){
+  const local = new Date(Date.now() + (6 * 60 + 30) * 60000);
+  if(local.getUTCHours() === 0) local.setUTCDate(local.getUTCDate() - 1);
+  return local.toISOString().slice(0,10);
+}
 function today(){
   const p=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Yangon",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());
   const g=t=>p.find(x=>x.type===t)?.value||"";
@@ -211,7 +217,7 @@ $("publishToday").onclick=()=>saveTodayRound("now");
 $("undoPublish").onclick=undoTodayRound;
 
 
-$("resultDate").value=today();
+$("resultDate").value=operationalToday();
 draw([]);
 $("loginBtn").onclick=login;
 $("logoutBtn").onclick=()=>{
