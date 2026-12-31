@@ -36,3 +36,14 @@ This build keeps the Night Owl 2D identity, visual assets, Cloudflare Worker nam
 - Existing D1 binding/database ID and all original design assets were retained.
 - Live upstream API availability could not be externally verified from this environment (DNS/network access unavailable); the Worker remains configured to call `https://tartay2d.com/api/market`.
 - Cloudflare deployment and production D1 behavior were not run from this environment.
+
+
+## Strict release-time fix (v6.4.2 — 2026-12-31)
+
+- All eight rounds use the selected **evening/session date**. For example, the 2026-12-31 row for 12:00 AM releases at 2027-01-01 00:00:00 Asia/Yangon, but stays in the 2026-12-31 results and History.
+- Admin can save a future result using Save Schedule; Publish Now cannot publish it before the release time. Undo Publish remains supported.
+- The Worker enforces the same release-time check in public state, today, history, admin status flags, and cron. Previously saved rows falsely marked published by the old cron are also hidden until their real release time. Premature legacy publication timestamps are clamped in public output.
+- At midnight the state uses only the preceding evening's date (not both dates). The official 12:00 AM result and its stored SET/VALUE remain visible through 00:59:59 MMT; the normal noon opening and existing upstream live-market display are preserved.
+- Future saved SET/VALUE is private; independently fetched live market values continue to display in the active round as before.
+- No database schema or Worker deployment settings have changed. Existing result dates and rows are not rewritten. If an older midnight result was intentionally saved under the wrong date, choose the correct session date in Admin when adjusting that historical entry.
+- Locally tested with `node test.cjs` and `node test-release.cjs` (Node 22+ with node:sqlite support). The tests simulate Myanmar time and upstream market data and use an in-memory SQLite database; production deployment was not performed.

@@ -11,8 +11,8 @@ for (const route of ['/api/market','/api/state','/api/admin/market-control','/ap
 for (const feature of ['toggleMarketControl','Open Live Now','Return to Auto Schedule','loadSystemStatus']) assert.ok(admin.includes(feature), `missing admin feature ${feature}`);
 assert.ok(html.includes('marketControlBtn'), 'missing manual market control button');
 assert.ok(worker.includes('const RESULT_HOLD_SECONDS = 180'), 'result freeze should be 3 minutes');
-assert.ok(worker.includes("minuteOfDay >= (15 * 60 + 30)"), 'market should auto-open at 03:30 PM Myanmar time');
-assert.ok(worker.includes('Night Owl 2D UPDATE : 03:30 PM'), 'closed message missing');
+assert.ok(worker.includes("minuteOfDay >= (12 * 60)"), 'market should auto-open at 12:00 PM Myanmar time');
+assert.ok(worker.includes('Night Owl 2D UPDATE : 12:00 PM'), 'closed message missing');
 assert.ok(worker.includes('CREATE TABLE IF NOT EXISTS app_market_control'), 'market control setting must persist in D1');
 assert.ok(worker.includes('https://tartay2d.com/api/market'), 'real live API source missing');
 assert.ok(config.includes('81f35407-dd1a-4e03-8f42-69b857cc4e7d'), 'existing D1 ID changed');
@@ -43,7 +43,7 @@ function runApp(payload) {
   assert.equal(open.rooms[0].market[1].textContent,'58324.91','only current round should show live VALUE');
   for(let i=1;i<8;i++){assert.equal(open.rooms[i].result.textContent,'--');assert.equal(open.rooms[i].market[0].textContent,'--');assert.equal(open.rooms[i].market[1].textContent,'--');}
   const preOpen=await runApp({success:true,serverNow:Date.now(),myanmarNow:{hour:16,minute:30,second:0},market:{ok:true,set:'1423.67',value:'58324.91'},marketWindow:{open:true,closed:false,midnight_hold:false},results:[]});
-  assert.equal(preOpen.rooms[0].market[0].textContent,'1423.67','03:30 PM onward should show live SET in 05 PM round');
+  assert.equal(preOpen.rooms[0].market[0].textContent,'1423.67','12:00 PM onward should show live SET in 05 PM round');
   for(let i=1;i<8;i++) assert.equal(preOpen.rooms[i].market[0].textContent,'--');
   const nextAt504=await runApp({success:true,serverNow:Date.now(),myanmarNow:{hour:17,minute:4,second:0},market:{ok:true,set:'1423.67',value:'58324.91'},marketWindow:{open:true,closed:false,midnight_hold:false},results:[{round_time:'05:00 PM',result_2d:'12',set_value:'1111.11',value_value:'22222.22'}]});
   assert.equal(nextAt504.rooms[0].result.textContent,'12','previous official result remains visible');
@@ -56,13 +56,20 @@ function runApp(payload) {
   assert.equal(frozen.rooms[0].result.textContent,'12');
   assert.equal(frozen.rooms[0].market[0].textContent,'1111.11');
   assert.equal(frozen.rooms[0].market[1].textContent,'22222.22');
-  const closed=await runApp({success:true,serverNow:Date.now(),myanmarNow:{hour:2,minute:0,second:0},market:{ok:false,set:'--',value:'--'},marketWindow:{open:false,closed:true,midnight_hold:false,message:'Night Owl 2D UPDATE : 03:30 PM'},results:[]});
+  const closed=await runApp({success:true,serverNow:Date.now(),myanmarNow:{hour:2,minute:0,second:0},market:{ok:false,set:'--',value:'--'},marketWindow:{open:false,closed:true,midnight_hold:false,message:'Night Owl 2D UPDATE : 12:00 PM'},results:[]});
   assert.equal(closed.hero.textContent,'--');
-  assert.equal(closed.updated.textContent,'Night Owl 2D UPDATE : 03:30 PM');
+  assert.equal(closed.updated.textContent,'Night Owl 2D UPDATE : 12:00 PM');
   for(const room of closed.rooms){assert.equal(room.result.textContent,'--');assert.equal(room.market[0].textContent,'--');assert.equal(room.market[1].textContent,'--');}
-  const midnight=await runApp({success:true,serverNow:Date.now(),myanmarNow:{hour:0,minute:30,second:0},market:{ok:true,set:'1423.67',value:'58324.91',frozen:true},marketWindow:{open:false,closed:true,midnight_hold:true,message:'Night Owl 2D UPDATE : 03:30 PM'},results:[{round_time:'12:00 AM',result_2d:'74',set_value:'1423.67',value_value:'58324.91'}]});
-  assert.equal(midnight.rooms[7].result.textContent,'74');
+  const midnight=await runApp({success:true,serverNow:Date.now(),myanmarNow:{hour:0,minute:30,second:0},market:{ok:true,set:'1423.67',value:'58324.91',frozen:true},marketWindow:{open:true,closed:false,midnight_hold:true,message:'Night Owl 2D UPDATE : 12:00 PM'},results:[{round_time:'12:00 AM',result_2d:'13',set_value:'1423.67',value_value:'58324.91'}]});
+  assert.equal(midnight.rooms[7].result.textContent,'13');
   assert.equal(midnight.rooms[0].result.textContent,'--');
-  assert.equal(midnight.hero.textContent,'74');
-  console.log('PASS: 03:30 PM pre-open round, 05:04 PM next-round transition, previous result retention, active-round-only SET/VALUE, 3-minute freeze, midnight hold and daily closure');
+  assert.equal(midnight.hero.textContent,'13');
+  const preMidnight=await runApp({success:true,serverNow:Date.now(),myanmarNow:{hour:16,minute:47,second:0},market:{ok:true,set:'1423.67',value:'58324.91'},marketWindow:{open:true,closed:false,midnight_hold:false},results:[]});
+  assert.equal(preMidnight.rooms[7].result.textContent,'--');
+  assert.equal(preMidnight.rooms[7].market[0].textContent,'--');
+  assert.equal(preMidnight.rooms[7].market[1].textContent,'--');
+  const noMidnight=await runApp({success:true,serverNow:Date.now(),myanmarNow:{hour:0,minute:0,second:0},market:{ok:true,set:'1423.67',value:'58324.91'},marketWindow:{open:true,closed:false,midnight_hold:true},results:[]});
+  assert.equal(noMidnight.hero.textContent,'--');
+  assert.equal(noMidnight.rooms[7].result.textContent,'--');
+  console.log('PASS: 12:00 PM pre-open round, 05:04 PM next-round transition, previous result retention, active-round-only SET/VALUE, 3-minute freeze, midnight hold and daily closure');
 })().catch(e=>{console.error(e);process.exitCode=1});
