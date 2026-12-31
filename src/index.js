@@ -106,17 +106,11 @@ function getMyanmarCalendarDate() {
   );
 }
 
-// Around midnight, the app historically uses the previous operational date
-// for the late-night 12:00 AM round.  Admin, however, can save/publish the
-// 12:00 AM round under the current calendar date.  Public state therefore
-// checks both dates and lets the current-date published round win for the
-// same round_time.
+// The result_date is the evening/session date for all eight rounds.
+// Midnight belongs to that same session, but releases at 00:00 MMT the
+// next calendar day. Never merge the next evening's saved results into it.
 function getPublicStateDates() {
-  const operationalDate = getOperationalDate();
-  const calendarDate = getMyanmarCalendarDate();
-  return operationalDate === calendarDate
-    ? [operationalDate]
-    : [operationalDate, calendarDate];
+  return [getOperationalDate()];
 }
 
 function myanmarPseudoEpoch(parts = getMyanmarNow()) {
@@ -181,20 +175,25 @@ function normaliseMode(value) {
 function isResultPublic(item) {
   if (!item || !clean2D(item.result_2d)) return false;
 
-  const mode = normaliseMode(item.publish_mode);
+  // This is the mandatory release gate for every public endpoint, including
+  // restored rows and rows incorrectly marked published by an older Worker.
+  if (!isRoundReleased(item.result_date, item.round_time)) return false;
 
-  if (mode === "now" || item.published_at) {
-    return true;
-  }
+  return normaliseMode(item.publish_mode) === "now" ||
+    Boolean(item.published_at) ||
+    Number(item.auto_publish ?? 1) === 1;
+}
 
-  if (Number(item.auto_publish ?? 1) !== 1) {
-    return false;
-  }
-
-  return isRoundReleased(
-    item.result_date,
-    item.round_time
-  );
+// D1 CURRENT_TIMESTAMP is UTC. Do not let a pre-release legacy timestamp
+// make a result appear to have been published before its scheduled time.
+function effectivePublishedAt(item) {
+  const releaseUtc = roundReleasePseudoEpoch(item.result_date, item.round_time) -
+    (6 * 60 + 30) * 60 * 1000;
+  const text = String(item.published_at || item.updated_at || "");
+  const stamp = Date.parse(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(text)
+    ? text.replace(" ", "T") + "Z" : text);
+  return new Date(Math.max(releaseUtc,
+    Number.isFinite(stamp) && stamp <= Date.now() ? stamp : releaseUtc)).toISOString();
 }
 
 function stableHash(text) {
@@ -217,16 +216,7 @@ function publicResult(item) {
     set_value: item.set_value || "--",
     value_value: item.value_value || "--",
     updated_at: item.updated_at,
-    published_at:
-      item.published_at ||
-      (
-        isRoundReleased(
-          item.result_date,
-          item.round_time
-        )
-          ? item.updated_at
-          : null
-      )
+    published_at: effectivePublishedAt(item)
   };
 }
 
@@ -681,6 +671,13 @@ async function handleSaveResult(
   const publishMode =
     normaliseMode(body.publish_mode);
 
+  if (publishMode === "now" && !isRoundReleased(resultDate, roundTime)) {
+    return json({
+      success: false,
+      error: "သတ်မှတ်ချိန် မရောက်သေးပါ။ Save Schedule ဖြင့် ကြိုတင်သိမ်းနိုင်ပါသည်။"
+    }, 409);
+  }
+
   // A Publish Now action snapshots the real upstream market values at publish time.
   // Explicit admin-entered SET/VALUE remain authoritative.
   if (publishMode === "now" && (!setValue || !valueValue)) {
@@ -804,15 +801,14 @@ async function handleSaveResult(
     return json({
       success: true,
       mode: publishMode,
-      public:
-        publishMode === "now" ||
-        (
-          autoPublish === 1 &&
-          isRoundReleased(
-            resultDate,
-            roundTime
-          )
-        ),
+      public: isResultPublic({
+        result_date: resultDate,
+        round_time: roundTime,
+        result_2d: result2d,
+        publish_mode: publishMode,
+        auto_publish: autoPublish,
+        published_at: publishedAt
+      }),
       result: {
         result_date: resultDate,
         round_time: roundTime,
@@ -924,9 +920,6 @@ async function queryPublicResultsForDates(env, dates) {
   for (const date of dates) {
     const rows = await queryResultsForDate(env, date, false);
     for (const row of rows) {
-      // Later dates are checked after the operational date so a currently
-      // published 12:00 AM result saved for the calendar date replaces the
-      // older 12:00 AM row from the previous operational date.
       byRound.set(row.round_time, row);
     }
   }
@@ -1030,15 +1023,6 @@ async function lockReleasedMarketValues(
       }
 
       if (
-        !isRoundReleased(
-          item.result_date,
-          item.round_time
-        ) && normaliseMode(item.publish_mode) !== "now" && !item.published_at
-      ) {
-        continue;
-      }
-
-      if (
         item.set_value &&
         item.value_value
       ) {
@@ -1137,27 +1121,16 @@ async function handleState(env) {
     : {ok:false,set:"--",value:"--",source:"Tartay 2D Live Market API",closed:true};
   if (market?.ok) await lockReleasedMarketValues(env, publicDates, market);
 
-  // Keep already-scheduled released market values stable in D1.
-
-  // At midnight the admin may publish the current calendar day's 12:00 AM
-  // result while the operational date is still the previous date.  Include
-  // both dates so Publish Now becomes visible immediately.
+  // Use only the evening/session date, including during the midnight hold.
   let results = await queryPublicResultsForDates(env, publicDates);
 
-  // Daily market downtime: retain all evening rounds for one hour,
-  // then hide today's round cards until the automatic 12:00 PM reopening.
+  // Midnight remains displayed with that evening's results until 01:00 AM.
+  // Freeze the published official snapshot, never a future session's values.
   if (windowState.midnight_hold) {
-      const yesterday = shiftDateText(getMyanmarCalendarDate(), -1);
-      const midnightRows = await queryPublicResultsForDates(env, [yesterday, getMyanmarCalendarDate()]);
-      const finalMidnight = midnightRows.filter(row => row.round_time === '12:00 AM')
-        .sort((a,b) => Date.parse(b.published_at || b.updated_at || 0) - Date.parse(a.published_at || a.updated_at || 0))[0];
-      results = (await queryPublicResultsForDates(env, [yesterday])).filter(row => row.round_time !== "12:00 AM");
-      if (finalMidnight) results.push(finalMidnight);
-      if (finalMidnight) {
-        market = {ok:true,set:finalMidnight.set_value || '--',value:finalMidnight.value_value || '--',source:'Frozen 12:00 AM official result',frozen:true};
-      } else {
-        market = {ok:false,set:'--',value:'--',source:'Frozen 12:00 AM official result',frozen:true};
-      }
+    const finalMidnight = results.find(row => row.round_time === '12:00 AM');
+    market = finalMidnight
+      ? {ok:true,set:finalMidnight.set_value || '--',value:finalMidnight.value_value || '--',source:'Frozen 12:00 AM official result',frozen:true}
+      : {ok:false,set:'--',value:'--',source:'Frozen 12:00 AM official result',frozen:true};
   } else if (!windowState.open) {
     results = [];
   }
@@ -1167,9 +1140,7 @@ async function handleState(env) {
 
   let resultHold = null;
 
-  // A manually published result must also get the normal result-hold window
-  // immediately, even if its calendar date is one day ahead of the current
-  // operational date (the common 12:00 AM midnight case).
+  // Recently released results get the normal result-hold window.
   const nowWallMs = Date.now();
   let newestPublishedAt = -Infinity;
   let newestPublishedRow = null;
@@ -1236,7 +1207,7 @@ async function handleState(env) {
               result_2d: row.result_2d,
               elapsed_seconds: elapsedSeconds,
               seconds_remaining: RESULT_HOLD_SECONDS - elapsedSeconds,
-              hold_until_ms: releaseMs + RESULT_HOLD_SECONDS * 1000
+              hold_until_ms: releaseMs - (6 * 60 + 30) * 60 * 1000 + RESULT_HOLD_SECONDS * 1000
             };
           }
           break;
@@ -1281,7 +1252,7 @@ async function handleState(env) {
   return json({
     success: true,
     app: "Night Owl 2D",
-    version: "6.4.1",
+    version: "6.4.2",
     operational_date: date,
     serverNow: Date.now(),
     myanmarNow: getMyanmarNow(),
@@ -1863,9 +1834,8 @@ async function handleLogs(
 
 async function cronAutoPublish(env) {
   const now = getMyanmarNow();
-  const minuteOfDay = now.hour * 60 + now.minute;
   const control = await getMarketControl(env);
-  if (!control.manual_open && minuteOfDay >= 60 && minuteOfDay < (15 * 60 + 30)) return;
+  if (!getMarketWindow(control.manual_open, now).open) return;
   const dates = getPublicStateDates();
   const market = await fetchLiveMarket();
   await lockReleasedMarketValues(env, dates, market);
@@ -1881,19 +1851,8 @@ async function cronAutoPublish(env) {
     for (const row of rows) rowsById.set(row.id, row);
   }
 
-  const calendarDate =
-    getMyanmarCalendarDate();
-
   for (const row of rowsById.values()) {
-    const midnightCalendarRelease =
-      row.round_time === "12:00 AM" &&
-      row.result_date === calendarDate;
-
-    const released =
-      isRoundReleased(
-        row.result_date,
-        row.round_time
-      ) || midnightCalendarRelease;
+    const released = isRoundReleased(row.result_date, row.round_time);
 
     if (
       normaliseMode(
@@ -1910,13 +1869,12 @@ async function cronAutoPublish(env) {
       await env.DB.prepare(`
         UPDATE app_results
         SET
-          published_at =
-            CURRENT_TIMESTAMP
+          published_at = ?
         WHERE
           id = ?
           AND published_at IS NULL
       `)
-        .bind(row.id)
+        .bind(new Date().toISOString(), row.id)
         .run();
     }
   }
@@ -1960,7 +1918,7 @@ export default {
         return json({
           app: "Night Owl 2D",
           status: "Online",
-          version: "6.4.1",
+          version: "6.4.2",
           database: "connected",
           operational_date:
             getOperationalDate(),
