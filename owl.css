@@ -31,3 +31,7 @@ main{background-image:url(art-v15.webp)}#status{left:36.5%;top:15.25%;width:3.5%
 
 /* Updated: retain original artwork and separate text colors. */
 #updatedText .updated-date{color:#fff;white-space:pre}#updatedText .updated-time{color:#ffdf53;white-space:nowrap}
+
+/* Reserve room for the publish check only while it is visible. */
+#updatedText.show-publish-check{font-size:2.8cqw;gap:.16em}
+#updatedText.show-publish-check::before{width:1.05em;height:1.05em;font-size:1em;flex:none}
