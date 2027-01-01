@@ -1,0 +1,34 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const vm=require('node:vm');
+for(const prefix of ['', 'public/']){
+ const code=fs.readFileSync(prefix+'app.js','utf8');
+ const css=fs.readFileSync(prefix+'owl.css','utf8');
+ assert.match(css,/\.updated-date\{color:#fff/);
+ assert.match(css,/\.updated-time\{color:#ffdf53/);
+ assert.match(css,/mahaJordanNormalBlink 3500ms ease-in-out 3/);
+ let seq=0;
+ const timers=new Map();
+ const node=()=>({textContent:'',innerHTML:'',classList:{items:new Set(),starts:0,add(x){this.items.add(x);if(x==='maha-jordan-slow-blink')this.starts++},remove(...xs){xs.forEach(x=>this.items.delete(x))},toggle(x,on){if(on)this.add(x);else this.remove(x)}}});
+ const hero=node(),updated=node(),status={style:{}};
+ const rooms=Array.from({length:8},()=>{const room=node();room.res=node();room.market=[node(),node()];room.querySelector=()=>room.res;room.querySelectorAll=()=>room.market;return room});
+ const ctx=vm.createContext({document:{querySelectorAll:()=>rooms,getElementById:id=>({twoD:hero,updatedText:updated,status})[id]},performance:{now:()=>0},Date,Intl,setTimeout:(fn,delay)=>{assert.equal(delay,10500);timers.set(++seq,fn);return seq},clearTimeout:id=>timers.delete(id)});
+ vm.runInContext(code.split('document.getElementById("menu")?.addEventListener')[0],ctx);
+ const update=(set,value,t=1000,manual=true)=>{ctx.payload={operational_date:'2027-01-02',serverNow:t,myanmarNow:{hour:1,minute:58},marketWindow:{open:manual,closed:!manual,manual_open:manual},market:{ok:manual,set,value},results:[]};vm.runInContext('captureUpdate(payload);state=payload;paint()',ctx)};
+ const finish=()=>{let [id,fn]=timers.entries().next().value;timers.delete(id);fn()};
+ update('1423.67','58324.91');
+ assert.equal(hero.textContent,'74');assert.equal(rooms[0].market[0].textContent,'1423.67');assert.equal(rooms[0].market[1].textContent,'58324.91');
+ assert.ok(rooms[0].market.every(x=>x.classList.items.has('maha-jordan-slow-blink')));
+ assert.equal(hero.classList.starts,1);
+ assert.match(updated.innerHTML,/class="updated-date">Updated : .* \| <\/span><span class="updated-time">/);
+ const firstUpdated=updated.innerHTML;
+ update('1423.67','58324.91',2000);assert.equal(updated.innerHTML,firstUpdated);assert.equal(hero.classList.starts,1);
+ update('1423.68','58325.91',3000);assert.notEqual(updated.innerHTML,firstUpdated);
+ assert.equal(hero.textContent,'74');assert.equal(rooms[0].market[0].textContent,'1423.67');
+ finish();assert.equal(hero.textContent,'85');assert.equal(rooms[0].market[0].textContent,'1423.68');assert.equal(hero.classList.starts,2);
+ finish();assert.equal(timers.size,0);assert.ok(!hero.classList.items.has('maha-jordan-slow-blink'));
+ update('1423.68','58325.91',4000);assert.equal(hero.classList.starts,2);assert.equal(timers.size,0);
+ for(let i=1;i<8;i++)assert.ok(rooms[i].market.every(x=>x.textContent==='--'));
+ update('1423.68','58325.91',5000,false);assert.equal(hero.textContent,'--');assert.equal(rooms[0].market[0].textContent,'--');
+}
+console.log('PASS: 01:58 AM manual open SET/VALUE, triple-blink queue, unchanged timestamp, separate colors, auto-close');
