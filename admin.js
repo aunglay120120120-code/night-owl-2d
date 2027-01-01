@@ -1,3 +1,4 @@
+let marketManualOpen=false, marketControlBusy=false;
 
 const ROUNDS=["05:00 PM","06:00 PM","07:00 PM","08:00 PM","09:00 PM","10:00 PM","11:00 PM","12:00 AM"];
 let token=localStorage.getItem("nightOwlAdminToken")||"";
@@ -183,13 +184,13 @@ async function loadSystemStatus(){
     const now=d.myanmarNow||{};
     $("systemStatusDetail").textContent =
       `DB: ${d.database} · Date: ${d.calendar_date||"--"} · Results: ${d.result_count||0} · Time: ${String(now.hour??"--").padStart(2,"0")}:${String(now.minute??"--").padStart(2,"0")}:${String(now.second??"--").padStart(2,"0")}`;
-    const manualOpen=Boolean(d.market_control?.manual_open);
-    const scheduledOpen=Boolean(d.market_window?.open) && !manualOpen;
-    if($("marketControlStatus")) $("marketControlStatus").textContent=manualOpen
-      ? "MANUAL OPEN — Live API is enabled by Admin"
-      : (scheduledOpen ? "AUTO MODE — Live API is open by schedule" : "AUTO MODE — Closed; opens automatically at 03:30 PM");
-    if($("marketOpenBtn")) $("marketOpenBtn").disabled=manualOpen;
-    if($("marketAutoBtn")) $("marketAutoBtn").disabled=!manualOpen;
+    marketManualOpen=Boolean(d.market_control?.manual_open);
+    const scheduledOpen=Boolean(d.market_window?.open);
+    $("marketControlStatus").textContent=marketManualOpen
+      ? "MANUAL OPEN — Live API enabled by Admin"
+      : (scheduledOpen ? "AUTO MODE — Open by schedule" : "AUTO MODE — Closed until 12:00 PM");
+    $("marketControlBtn").textContent=marketManualOpen?"Return to Auto Schedule":"Open Live Now";
+    $("marketControlBtn").disabled=marketControlBusy;
   }catch(e){
     $("systemStatus").textContent="● ERROR";
     $("systemStatus").className="status-line bad";
@@ -263,32 +264,27 @@ $("restoreFile").onchange=e=>restoreBackup(e.target.files?.[0]);
 updateAdminCountdown(); setInterval(updateAdminCountdown,1000);
 setInterval(()=>{loadSystemStatus();loadAdminLogs()},30000);
 
-// v8.4 Gift-number editor (isolated from the existing 2D result editor)
-let giftKind="daily";
-function giftSetTab(kind){giftKind=kind;$("giftDailyTab").classList.toggle("active",kind==="daily");$("giftWeeklyTab").classList.toggle("active",kind==="weekly");$("giftDailyEditor").hidden=kind!=="daily";$("giftWeeklyEditor").hidden=kind!=="weekly";$("giftMsg").textContent="";loadGift();}
-function splitLines(v){return String(v||"").split(/\r?\n/).map(x=>x.trim()).filter(Boolean)}
-function fillGift(g){if(giftKind==="daily"){$("giftDateFrom").value=g?.date_from||$("resultDate").value;$("giftDateTo").value=g?.date_to||$("giftDateFrom").value;$("giftMainNumber").value=g?.main_number||"";$("giftPairs").value=(g?.pairs||[]).join("\n");$("giftDailyTitle").value=g?.title||"တစ်ရက်စာ လက်ဆောင်ဂဏန်း";$("giftDailyNote").value=g?.note||"";}else{$("giftWeekDate").value=g?.week_date||$("resultDate").value;$("giftWeeklyLabel").value=g?.label||"နေ့တစ်ပတ်စာ လက်ဆောင်ဂဏန်း";const items=Array.isArray(g?.items)?g.items:[];for(let i=0;i<4;i++){$(`giftW${i+1}n`).value=items[i]?.number||"";$(`giftW${i+1}p`).value=items[i]?.pairs||""}$("giftWeeklyNote").value=g?.note||"";}}
-async function loadGift(){if(!token)return;const date=giftKind==="daily"?$("giftDateFrom").value:$("giftWeekDate").value;if(!date)return;try{const r=await fetch(`/api/admin/gift?kind=${giftKind}&date=${encodeURIComponent(date)}&t=${Date.now()}`,{cache:"no-store",headers:{authorization:`Bearer ${token}`}});const d=await r.json();if(!r.ok)throw Error(d.error||"Load gift failed");fillGift(d.gift)}catch(e){$("giftMsg").textContent=e.message}}
-async function saveGift(){try{const data=giftKind==="daily"?{date_from:$("giftDateFrom").value,date_to:$("giftDateTo").value||$("giftDateFrom").value,main_number:$("giftMainNumber").value.trim(),pairs:splitLines($("giftPairs").value),title:$("giftDailyTitle").value.trim(),note:$("giftDailyNote").value.trim()}:{week_date:$("giftWeekDate").value,label:$("giftWeeklyLabel").value.trim(),items:[1,2,3,4].map(i=>({number:$(`giftW${i}n`).value.trim(),pairs:$( `giftW${i}p`).value.trim()})),note:$("giftWeeklyNote").value.trim()};const period=giftKind==="daily"?data.date_from:data.week_date;if(!period)throw Error("Date ထည့်ပါ။");$("giftMsg").textContent="Saving...";const r=await fetch("/api/admin/gift",{method:"POST",headers:{"content-type":"application/json",authorization:`Bearer ${token}`},body:JSON.stringify({kind:giftKind,period_key:period,data})});const d=await r.json();if(!r.ok)throw Error(d.error||"Save gift failed");$("giftMsg").textContent="Gift saved.";fillGift(data)}catch(e){$("giftMsg").textContent=e.message}}
-$("giftDailyTab").onclick=()=>giftSetTab("daily");$("giftWeeklyTab").onclick=()=>giftSetTab("weekly");$("giftLoad").onclick=loadGift;$("giftSave").onclick=saveGift;$("giftDateFrom").addEventListener("change",()=>{$("giftDateTo").value=$("giftDateTo").value||$("giftDateFrom").value;loadGift()});$("giftWeekDate").addEventListener("change",loadGift);$("giftDateFrom").value=today();$("giftDateTo").value=today();$("giftWeekDate").value=today();
-
 // Refresh round status so the ✓ appears after scheduled auto-publish.
 setInterval(()=>{if(token && !$('editor').hidden) loadDate();},15000);
 
-async function setMarketControl(mode){
-  if(!token)return;
-  const openBtn=$("marketOpenBtn"),autoBtn=$("marketAutoBtn");
-  if(openBtn)openBtn.disabled=true;if(autoBtn)autoBtn.disabled=true;
-  $("marketControlMsg").textContent=mode==="open"?"Opening live market...":"Restoring automatic schedule...";
+async function toggleMarketControl(){
+  if(!token||marketControlBusy)return;
+  const btn=$("marketControlBtn");
+  const mode=marketManualOpen?"auto":"open";
+  const msg=$("marketControlMsg");
+  marketControlBusy=true;
+  btn.disabled=true;
+  msg.textContent=mode==="open"?"Opening live market...":"Restoring automatic schedule...";
   try{
     const r=await fetch("/api/admin/market-control",{method:"POST",headers:{"content-type":"application/json",authorization:`Bearer ${token}`},body:JSON.stringify({mode})});
-    const d=await r.json();if(!r.ok)throw Error(d.error||"Market control failed");
-    $("marketControlMsg").textContent=mode==="open"?"✓ Live market opened manually. Admin က Auto Schedule ပြန်မရွေးမချင်း ဖွင့်ထားမယ်။":"✓ Automatic schedule restored. နေ့စဉ် 03:30 PM တွင် အလိုအလျောက် ဖွင့်မယ်။";
+    const d=await r.json();
+    if(!r.ok||!d.success)throw Error(d.error||"Market control failed");
+    marketManualOpen=Boolean(d.manual_open);
+    btn.textContent=marketManualOpen?"Return to Auto Schedule":"Open Live Now";
+    $("marketControlStatus").textContent=marketManualOpen?"MANUAL OPEN — Live API enabled by Admin":"AUTO MODE — Schedule restored";
+    msg.textContent=marketManualOpen?"✓ Live market opened manually.":"✓ Automatic schedule restored (12:00 PM – 01:00 AM MMT).";
     await loadSystemStatus();
-  }catch(e){
-    $("marketControlMsg").textContent=e.message;
-    if(openBtn)openBtn.disabled=false;if(autoBtn)autoBtn.disabled=false;
-  }
+  }catch(e){msg.textContent=e.message}
+  finally{marketControlBusy=false;btn.disabled=false}
 }
-$("marketOpenBtn")?.addEventListener("click",()=>setMarketControl("open"));
-$("marketAutoBtn")?.addEventListener("click",()=>setMarketControl("auto"));
+$("marketControlBtn").addEventListener("click",toggleMarketControl);

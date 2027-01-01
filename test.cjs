@@ -18,7 +18,11 @@ assert.ok(worker.includes('https://tartay2d.com/api/market'), 'real live API sou
 assert.ok(config.includes('81f35407-dd1a-4e03-8f42-69b857cc4e7d'), 'existing D1 ID changed');
 assert.ok(css.includes('mahaJordanNormalBlink') && css.includes('3500ms ease-in-out 3'), 'three-cycle reference blink missing');
 assert.ok(app.includes('g("dayPeriod").toUpperCase()'), 'AM/PM should be uppercase');
-assert.ok(app.includes('setInterval(()=>{if(state&&!state.marketWindow?.closed&&updated)'), 'updated clock should tick every second');
+assert.ok(!app.includes('setInterval(()=>{if(state&&!state.marketWindow?.closed&&updated)'), 'updated clock must not tick every second');
+const clock = {document:{querySelectorAll:()=>[],getElementById:()=>null},performance:{now:()=>0},Date,Intl};
+vm.createContext(clock);
+vm.runInContext(app.split('document.getElementById("menu")?.addEventListener')[0],clock);
+vm.runInContext(`const sample={serverNow:1000,market:{ok:true,set:"1",value:"2"},results:[]};captureUpdate(sample);if(lastUpdateTime!==1000)throw Error("initial update");captureUpdate({...sample,serverNow:2000});if(lastUpdateTime!==1000)throw Error("unchanged data moved clock");captureUpdate({...sample,serverNow:3000,market:{ok:true,set:"2",value:"2"}});if(lastUpdateTime!==3000)throw Error("changed data did not move clock");`,clock);
 
 function runApp(payload) {
   const makeRoom = () => {
