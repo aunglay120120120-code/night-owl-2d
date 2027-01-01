@@ -28,3 +28,6 @@ main{background-image:url(art-v15.webp)}#status{left:36.5%;top:15.25%;width:3.5%
 /* New Zealand reference live-number triple blink */
 @keyframes mahaJordanNormalBlink{0%,23.428571%,100%{opacity:1;transform:scale(1)}10.542857%,12.885714%{opacity:0;transform:scale(.96)}}
 #twoD.maha-jordan-slow-blink,.market b.maha-jordan-slow-blink{animation:mahaJordanNormalBlink 3500ms ease-in-out 3!important;transition:none!important}
+
+/* Updated: retain original artwork and separate text colors. */
+#updatedText .updated-date{color:#fff;white-space:pre}#updatedText .updated-time{color:#ffdf53;white-space:nowrap}
